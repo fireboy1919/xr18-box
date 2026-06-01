@@ -9,16 +9,15 @@ Coordinate frame:
     z = 0  = outer floor datum
 
 Printing orientation: each half is printed base-down.
-  body_left / body_right: ~191.6 mm × 249.1 mm × 167 mm (fits 256 × 256 × 256 mm bed)
-  lid_left  / lid_right:  ~191.6 mm × 249.1 mm × 33 mm
+  body_left:  ~191.6 mm x 254.5 mm x 177.1 mm
+  body_right: ~225.6 mm x 248.1 mm x 177.1 mm
+  lid_left:   ~191.6 mm x 254.5 mm x 33.0 mm
+  lid_right:  ~225.6 mm x 248.1 mm x 33.0 mm
 
-Seam joining — large wall-contained snap blades:
-  Body_right carries tall snap blades in solid wall strips.  Lower snaps are added
-  on the divider/back walls for bottom retention, while the front lower area is
-  skipped to keep clear of the cord grommet.
+Seam joining:
+  Exterior front/back tenons bridge the split seam without occupying the cable
+  or XR18 cavities. A shallow floor tongue keeps the bottom aligned.
 """
-
-import math
 
 from build123d import Box, Cylinder, Location, Part, Pos, Rot, export_stl, fillet
 
@@ -34,8 +33,8 @@ from cad_khana.printability.methods import FDM
 
 # Behringer XR18 bounding box (with rack ears)
 XR18_W = 333.0
-XR18_D = 149.0
-XR18_H = 140.0
+XR18_D = 140.0
+XR18_H = 150.0
 
 # Foam lining — 3/4″ on floor, left wall, right wall, back wall
 FOAM_T = 19.05
@@ -64,15 +63,27 @@ HANDLE_SPACING = 80.0
 # Edge softening
 OUTER_FILLET_R = 1.5
 
-# Wall-contained snap blade geometry
-#   Body_right blades protrude from the seam into X < 0 and flex in Y.  Each barb
-#   stays inside the 4 mm wall strip, so no snap hardware enters the usable cavities.
-SNAP_ARM_T  = 2.0    # arm thickness in Y
-SNAP_ARM_H  = 42.0   # vertical arm height in Z
-SNAP_ARM_D  = 24.0   # flexible length in X from seam face
-SNAP_HOOK_H = 0.5    # hook barb in +/-Y, sized to fit inside WALL_T
-SNAP_HOOK_L = 8.0    # hook section length in X
-SNAP_CLR    = 0.2    # assembly clearance
+# Ruggedized exterior ribs. Keep front/back protrusions shallow so the printed
+# halves stay below a 256 mm bed dimension after the XR18 depth correction.
+RIB_EXT = 3.0
+RIB_W = 8.0
+RIB_END_Z_MARGIN = 28.0
+RIB_END_Y_OFFSET = 58.0
+RIB_BELT_Z_BODY = 80.0
+RIB_BELT_Z_LID = 18.0
+
+# Exterior seam tenons. These are outside the front/back walls, so they add
+# split alignment and retention without stealing equipment/cable cavity space.
+SEAM_TENON_L = 34.0
+SEAM_TENON_ANCHOR = 8.0
+SEAM_TENON_D = 4.0
+SEAM_TENON_H = 16.0
+SEAM_TENON_CLR = 0.25
+SEAM_SOCKET_WALL = 1.6
+SEAM_TENON_ZS_BODY = (28.0, 78.0, 128.0)
+SEAM_TENON_ZS_LID = (16.5,)
+
+FIT_CLR = 0.2
 
 # Toggle latch mounting holes — M3 heat-set inserts directly in the 6 mm X end walls
 # Geometry derived from 3MF analysis of MakerWorld model 625647 (Toggle Latch by Schemattic).
@@ -113,50 +124,31 @@ BUMPER_RETAINER_CLR = 0.25
 
 # XR18 compartment interior
 XR18_CAV_X = XR18_W + 2 * FOAM_T    # 371.1 mm
-XR18_CAV_Y = XR18_D + FOAM_T        # 168.05 mm
-XR18_CAV_Z = XR18_H + FOAM_T        # 159.05 mm
+XR18_CAV_Y = XR18_D + FOAM_T        # 159.05 mm
+XR18_CAV_Z = XR18_H + FOAM_T        # 169.05 mm
 
 CABLE_CAV_X = XR18_CAV_X
 
 # Body exterior
 BODY_X = XR18_CAV_X + 2 * END_WALL_T    # 383.1 mm
-BODY_Y = WALL_T + CABLE_D + WALL_T + XR18_CAV_Y + WALL_T   # 249.05 mm
-BODY_Z = XR18_CAV_Z + FLOOR_T       # 167.05 mm
+BODY_Y = WALL_T + CABLE_D + WALL_T + XR18_CAV_Y + WALL_T   # 240.05 mm
+BODY_Z = XR18_CAV_Z + FLOOR_T       # 177.05 mm
 
 LID_H = LID_TOP_T + LID_WALL_H      # 33 mm
 
 # Key Y positions
-_HY           = BODY_Y / 2          # 124.525 mm
-FRONT_INNER_Y = -_HY + WALL_T       # −120.525 mm
-CABLE_WALL_Y  = FRONT_INNER_Y + CABLE_D     # −51.525 mm
-DIV_WALL_Y    = CABLE_WALL_Y + WALL_T       # −47.525 mm
-BACK_INNER_Y  = _HY - WALL_T        # +120.525 mm
+_HY           = BODY_Y / 2          # 120.025 mm
+FRONT_INNER_Y = -_HY + WALL_T       # -116.025 mm
+CABLE_WALL_Y  = FRONT_INNER_Y + CABLE_D     # -47.025 mm
+DIV_WALL_Y    = CABLE_WALL_Y + WALL_T       # -43.025 mm
+BACK_INNER_Y  = _HY - WALL_T        # +116.025 mm
+FRONT_WALL_CY = -_HY + WALL_T / 2
 
 XR18_CAV_CY  = DIV_WALL_Y + XR18_CAV_Y / 2
 CABLE_CAV_CY = (FRONT_INNER_Y + CABLE_WALL_Y) / 2
 
 XR18_PROXY_CY = DIV_WALL_Y + XR18_D / 2
-XR18_PROXY_CZ = FLOOR_T + FOAM_T + XR18_H / 2   # 97.05 mm
-
-# Snap Y positions — at wall centres (all solid material)
-_SNAP_Y_FRONT = -_HY + WALL_T / 2          # ≈ −122.5 mm (front outer wall)
-_SNAP_Y_DIV   = CABLE_WALL_Y + WALL_T / 2  # ≈  −49.5 mm (dividing wall)
-_SNAP_Y_BACK  = _HY - WALL_T / 2           # ≈ +122.5 mm (back outer wall)
-
-_SNAP_Z_BOTTOM = FLOOR_T + SNAP_ARM_H / 2
-_SNAP_Z_LO = GROMMET_Z + GROMMET_D / 2 + 4.0 + SNAP_ARM_H / 2
-_SNAP_Z_HI = _SNAP_Z_LO + SNAP_ARM_H + 4.0
-
-_SNAP_POINTS = (
-    (_SNAP_Y_FRONT, +1, _SNAP_Z_LO),
-    (_SNAP_Y_FRONT, +1, _SNAP_Z_HI),
-    (_SNAP_Y_DIV,   +1, _SNAP_Z_BOTTOM),
-    (_SNAP_Y_DIV,   +1, _SNAP_Z_LO),
-    (_SNAP_Y_DIV,   +1, _SNAP_Z_HI),
-    (_SNAP_Y_BACK,  -1, _SNAP_Z_BOTTOM),
-    (_SNAP_Y_BACK,  -1, _SNAP_Z_LO),
-    (_SNAP_Y_BACK,  -1, _SNAP_Z_HI),
-)
+XR18_PROXY_CZ = FLOOR_T + FOAM_T + XR18_H / 2   # 102.05 mm
 
 _FLOOR_TONGUE_W = BODY_Y - 2 * WALL_T
 
@@ -174,48 +166,55 @@ def _filleted(part: Part, radius: float) -> Part:
     return fillet(part.edges(), radius=radius)
 
 
-def _snap_arm(y_c: float, y_dir: int, z_c: float) -> Part:
-    """Wall-contained snap blade on body_right."""
-    shaft = Pos(-SNAP_ARM_D / 2, y_c, z_c) * Box(
-        SNAP_ARM_D, SNAP_ARM_T, SNAP_ARM_H
+def _rugged_end_wall_ribs(height: float, belt_z: float) -> Part:
+    """Raised ribs on the X end walls, borrowed from rugged box side supports."""
+    ribs = Part()
+    rib_h = max(1.0, height - 2 * RIB_END_Z_MARGIN)
+    rib_z = height / 2
+
+    for x_dir in (-1, +1):
+        x_c = x_dir * (BODY_X / 2 + RIB_EXT / 2)
+        for y_c in (-RIB_END_Y_OFFSET, RIB_END_Y_OFFSET):
+            ribs = ribs + Pos(x_c, y_c, rib_z) * Box(RIB_EXT, RIB_W, rib_h)
+
+        ribs = ribs + Pos(x_c, 0, belt_z) * Box(
+            RIB_EXT,
+            BODY_Y - 2 * (BUMPER_LEG_Y + 10.0),
+            RIB_W,
+        )
+
+    return ribs
+
+
+def _seam_tenon(y_dir: int, z_c: float) -> Part:
+    """Male exterior seam tenon on body_right/lid_right."""
+    x_c = (-SEAM_TENON_L + SEAM_TENON_ANCHOR) / 2
+    y_c = y_dir * (BODY_Y / 2 + SEAM_TENON_D / 2)
+    return Pos(x_c, y_c, z_c) * Box(
+        SEAM_TENON_L + SEAM_TENON_ANCHOR,
+        SEAM_TENON_D,
+        SEAM_TENON_H,
     )
 
-    hook_y = y_c + y_dir * (SNAP_ARM_T / 2 + SNAP_HOOK_H / 2)
-    hook = Pos(-SNAP_ARM_D + SNAP_HOOK_L / 2, hook_y, z_c) * Box(
-        SNAP_HOOK_L, SNAP_HOOK_H, SNAP_ARM_H
+
+def _seam_socket(y_dir: int, z_c: float) -> Part:
+    """Female exterior socket on body_left/lid_left for a right-half tenon."""
+    socket_x = -(SEAM_TENON_L / 2 + SEAM_TENON_D / 2)
+    socket_y = y_dir * (BODY_Y / 2 + (SEAM_TENON_D + 2 * SEAM_SOCKET_WALL) / 2)
+    socket = Pos(socket_x, socket_y, z_c) * Box(
+        SEAM_TENON_L + SEAM_TENON_D,
+        SEAM_TENON_D + 2 * SEAM_SOCKET_WALL,
+        SEAM_TENON_H + 2 * SEAM_SOCKET_WALL,
     )
 
-    # Bevel the hook's +X leading corner so assembly force cams the blade in Y.
-    cam_hypo = SNAP_HOOK_H * math.sqrt(2)
-    cam_cut = (
-        Pos(-SNAP_ARM_D + SNAP_HOOK_L, y_c + y_dir * (SNAP_ARM_T / 2 + SNAP_HOOK_H), z_c)
-        * Rot(0, 0, 45 * y_dir)
-        * Pos(0, -y_dir * cam_hypo / 2, 0)
-        * Box(cam_hypo + 2, cam_hypo, SNAP_ARM_H + 2)
+    pocket_x = -SEAM_TENON_L / 2 + SEAM_TENON_CLR / 2
+    pocket_y = y_dir * (BODY_Y / 2 + SEAM_TENON_D / 2)
+    pocket = Pos(pocket_x, pocket_y, z_c) * Box(
+        SEAM_TENON_L + SEAM_TENON_CLR,
+        SEAM_TENON_D + 2 * SEAM_TENON_CLR,
+        SEAM_TENON_H + 2 * SEAM_TENON_CLR,
     )
-    return shaft + hook - cam_cut
-
-
-def _snap_pocket(y_c: float, y_dir: int, z_c: float) -> Part:
-    """Stepped Y-slot in body_left seam face receiving the arm."""
-    outer_d = SNAP_ARM_D - SNAP_HOOK_L
-
-    shaft_slot = Pos(-outer_d / 2, y_c, z_c) * Box(
-        outer_d + 2 * SNAP_CLR,
-        SNAP_ARM_T + 2 * SNAP_CLR,
-        SNAP_ARM_H + 2 * SNAP_CLR,
-    )
-
-    inner_d = SNAP_HOOK_L + SNAP_CLR
-    inner_x_c = -(outer_d + inner_d / 2)
-    hook_slot_y = y_c + y_dir * SNAP_HOOK_H / 2
-    hook_slot = Pos(inner_x_c - SNAP_CLR / 2, hook_slot_y, z_c) * Box(
-        inner_d + SNAP_CLR,
-        SNAP_ARM_T + 2 * SNAP_HOOK_H + 2 * SNAP_CLR,
-        SNAP_ARM_H + 2 * SNAP_CLR,
-    )
-
-    return shaft_slot + hook_slot
+    return socket - pocket
 
 
 def _floor_tongue() -> Part:
@@ -227,10 +226,10 @@ def _floor_tongue() -> Part:
 
 def _floor_groove() -> Part:
     """Matching floor groove in body_left with assembly clearance."""
-    return Pos(-(FLOOR_TONGUE_D + SNAP_CLR) / 2, 0, FLOOR_T / 2) * Box(
-        FLOOR_TONGUE_D + SNAP_CLR,
-        _FLOOR_TONGUE_W + 2 * SNAP_CLR,
-        FLOOR_TONGUE_T + SNAP_CLR,
+    return Pos(-(FLOOR_TONGUE_D + FIT_CLR) / 2, 0, FLOOR_T / 2) * Box(
+        FLOOR_TONGUE_D + FIT_CLR,
+        _FLOOR_TONGUE_W + 2 * FIT_CLR,
+        FLOOR_TONGUE_T + FIT_CLR,
     )
 
 
@@ -386,7 +385,7 @@ def body() -> Part:
     )
 
     grommet = (
-        Pos(0, _SNAP_Y_FRONT, GROMMET_Z)
+        Pos(0, FRONT_WALL_CY, GROMMET_Z)
         * Rot(90, 0, 0)
         * Cylinder(GROMMET_D / 2, WALL_T + 2)
     )
@@ -400,39 +399,35 @@ def body() -> Part:
         + _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, -BODY_X / 2, -1)
     )
 
+    shell = shell + _rugged_end_wall_ribs(BODY_Z, RIB_BELT_Z_BODY)
+
     return shell - xr18_cav - cable_cav - grommet - latch_holes - bumper_holes
 
 
 def body_right(full: "Part | None" = None) -> Part:
-    """Right half of body (X ≥ 0).
-
-    Wall-contained snap blades protrude in −X from the seam and lock into body_left.
-    """
+    """Right half of body (X >= 0), carrying exterior seam tenons."""
     b = full if full is not None else body()
     half = Pos(BODY_X / 4, 0, BODY_Z / 2) * Box(BODY_X / 2, BODY_Y + 2, BODY_Z + 2)
     result = b & half
 
-    for y_c, y_dir, z_c in _SNAP_POINTS:
-        result = result + _snap_arm(y_c, y_dir, z_c)
-
     result = result + _floor_tongue()
+
+    for z_c in SEAM_TENON_ZS_BODY:
+        result = result + _seam_tenon(-1, z_c) + _seam_tenon(+1, z_c)
 
     return result
 
 
 def body_left(full: "Part | None" = None) -> Part:
-    """Left half of body (X ≤ 0).
-
-    Stepped seam pockets receive the vertical snap blades on body_right.
-    """
+    """Left half of body (X <= 0), carrying exterior seam sockets."""
     b = full if full is not None else body()
     half = Pos(-BODY_X / 4, 0, BODY_Z / 2) * Box(BODY_X / 2, BODY_Y + 2, BODY_Z + 2)
     result = b & half
 
-    for y_c, y_dir, z_c in _SNAP_POINTS:
-        result = result - _snap_pocket(y_c, y_dir, z_c)
-
     result = result - _floor_groove()
+
+    for z_c in SEAM_TENON_ZS_BODY:
+        result = result + _seam_socket(-1, z_c) + _seam_socket(+1, z_c)
 
     return result
 
@@ -464,6 +459,8 @@ def lid() -> Part:
         + _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, -BODY_X / 2, -1)
     )
 
+    outer = outer + _rugged_end_wall_ribs(LID_H, RIB_BELT_Z_LID)
+
     return outer - inner - handle_holes - latch_holes - bumper_holes
 
 
@@ -472,6 +469,8 @@ def lid_right(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(BODY_X / 4, 0, LID_H / 2) * Box(BODY_X / 2, BODY_Y + 2, LID_H + 2)
     result = ld & half
+    for z_c in SEAM_TENON_ZS_LID:
+        result = result + _seam_tenon(-1, z_c) + _seam_tenon(+1, z_c)
     return result
 
 
@@ -480,6 +479,8 @@ def lid_left(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(-BODY_X / 4, 0, LID_H / 2) * Box(BODY_X / 2, BODY_Y + 2, LID_H + 2)
     result = ld & half
+    for z_c in SEAM_TENON_ZS_LID:
+        result = result + _seam_socket(-1, z_c) + _seam_socket(+1, z_c)
     return result
 
 
@@ -535,8 +536,8 @@ if __name__ == "__main__":
     )
     check(closed_printed, out="outputs/closed_printed")
 
-    # Snap pockets intentionally cut through local wall material at the seam, so
-    # min_wall is 0 at slot locations. Allow 90° overhang for blind pockets/holes.
+    # Seam sockets and blind insert holes intentionally create local thin/open
+    # regions. Allow 90 deg overhang for pockets/holes.
     inspect(
         _bl,
         method=FDM(up_axis=(0, 0, 1), wall_min_mm=0.0, overhang_max_deg=90.0),
