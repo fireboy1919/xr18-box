@@ -84,16 +84,13 @@ SEAM_KEY_ZS_LID = (16.5,)
 
 FIT_CLR = 0.2
 
-# Built-in removable-lid latches. One latch lever STL is reused at each station.
-LATCH_STATION_XS = (-95.0, 95.0)
-LATCH_WIDTH = 22.0
-LATCH_LEVER_W = 15.0
-LATCH_EAR_W = 3.0
-LATCH_OUT = 6.0
-LATCH_EAR_H = 14.0
-LATCH_PIN_D = 3.4
-LATCH_CATCH_D = 4.4
-LATCH_PIN_SPAN = 20.0
+# Printed cam/toggle latch mounting holes — M3 heat-set inserts directly in
+# the 6 mm X end walls.  Geometry derived from 3MF analysis of MakerWorld model
+# 625647 (Toggle Latch by Schemattic): latch plate holes are 36.28 mm apart.
+LATCH_PAD_H    = 12.0
+LATCH_HOLE_D   =  4.0
+LATCH_HOLE_DEP =  5.5
+LATCH_SCREW_SP = 36.3
 
 # Lower seam fit: a 6 mm-deep tongue/groove in the floor keeps the bottom aligned.
 FLOOR_TONGUE_D = 6.0
@@ -165,8 +162,10 @@ _LID_SEAM_KEY_SPECS = (
     (BACK_WALL_CY, -1),
 )
 
-LATCH_PIVOT_Z = BODY_Z - LATCH_PIN_SPAN / 2
-LATCH_CATCH_Z = LATCH_PIN_SPAN / 2
+# Latch pad Z centres: body pad top flush with seam, lid pad bottom flush with
+# seam. Centers are LATCH_PAD_H/2 away from the seam on each side.
+LATCH_BODY_Z = BODY_Z - LATCH_PAD_H / 2
+LATCH_LID_Z = LATCH_PAD_H / 2
 
 # ---------------------------------------------------------------------------
 # 3. Part functions
@@ -272,99 +271,17 @@ def _floor_groove() -> Part:
     )
 
 
-def _latch_body_mount(x_c: float, y_dir: int) -> Part:
-    """Forked pivot mount for one printed latch lever."""
-    y_face = y_dir * BODY_Y / 2
-    y_c = y_face + y_dir * LATCH_OUT / 2
-
-    base = Pos(x_c, y_face + y_dir * 1.0, LATCH_PIVOT_Z - 2.0) * Box(
-        LATCH_WIDTH,
-        2.0,
-        LATCH_EAR_H + 8.0,
+def _latch_insert_holes_endwall(y_c: float, z_c: float, x_wall: float, x_dir: int) -> Part:
+    """Blind M3 heat-set insert holes for screw-mounted printed cam latches."""
+    x_hole_c = x_wall - x_dir * LATCH_HOLE_DEP / 2
+    return (
+        Pos(x_hole_c, y_c - LATCH_SCREW_SP / 2, z_c)
+        * Rot(0, 90 * x_dir, 0)
+        * Cylinder(LATCH_HOLE_D / 2, LATCH_HOLE_DEP)
+        + Pos(x_hole_c, y_c + LATCH_SCREW_SP / 2, z_c)
+        * Rot(0, 90 * x_dir, 0)
+        * Cylinder(LATCH_HOLE_D / 2, LATCH_HOLE_DEP)
     )
-    left_ear = Pos(
-        x_c - (LATCH_LEVER_W / 2 + LATCH_EAR_W / 2),
-        y_c,
-        LATCH_PIVOT_Z,
-    ) * Box(LATCH_EAR_W, LATCH_OUT, LATCH_EAR_H)
-    right_ear = Pos(
-        x_c + (LATCH_LEVER_W / 2 + LATCH_EAR_W / 2),
-        y_c,
-        LATCH_PIVOT_Z,
-    ) * Box(LATCH_EAR_W, LATCH_OUT, LATCH_EAR_H)
-
-    hole = (
-        Pos(x_c, y_c, LATCH_PIVOT_Z)
-        * Rot(0, 90, 0)
-        * Cylinder(LATCH_PIN_D / 2, LATCH_WIDTH + 2)
-    )
-    return base + left_ear + right_ear - hole
-
-
-def _latch_lid_catch(x_c: float, y_dir: int) -> Part:
-    """Catch pin and support boss on the removable lid."""
-    y_face = y_dir * BODY_Y / 2
-    y_c = y_face + y_dir * LATCH_OUT / 2
-
-    base = Pos(x_c, y_face + y_dir * 1.0, LATCH_CATCH_Z) * Box(
-        LATCH_WIDTH,
-        2.0,
-        LATCH_EAR_H,
-    )
-    boss = Pos(x_c, y_c, LATCH_CATCH_Z) * Box(
-        LATCH_WIDTH,
-        LATCH_OUT,
-        LATCH_CATCH_D,
-    )
-    pin = (
-        Pos(x_c, y_c, LATCH_CATCH_Z)
-        * Rot(0, 90, 0)
-        * Cylinder(LATCH_CATCH_D / 2, LATCH_WIDTH)
-    )
-    return base + boss + pin
-
-
-def _latch_mounts_body() -> Part:
-    mounts = Part()
-    for y_dir in (-1, +1):
-        for x_c in LATCH_STATION_XS:
-            mounts = mounts + _latch_body_mount(x_c, y_dir)
-    return mounts
-
-
-def _latch_catches_lid() -> Part:
-    catches = Part()
-    for y_dir in (-1, +1):
-        for x_c in LATCH_STATION_XS:
-            catches = catches + _latch_lid_catch(x_c, y_dir)
-    return catches
-
-
-def latch_lever() -> Part:
-    """Reusable printed latch lever; print four copies."""
-    body_h = LATCH_PIN_SPAN + 12.0
-    lever = Pos(0, 0, LATCH_PIN_SPAN / 2) * Box(
-        LATCH_LEVER_W,
-        4.0,
-        body_h,
-    )
-    pivot_hole = (
-        Pos(0, 0, 0)
-        * Rot(0, 90, 0)
-        * Cylinder((LATCH_PIN_D + FIT_CLR) / 2, LATCH_LEVER_W + 2)
-    )
-    catch_hole = (
-        Pos(0, 0, LATCH_PIN_SPAN)
-        * Rot(0, 90, 0)
-        * Cylinder((LATCH_CATCH_D + FIT_CLR) / 2, LATCH_LEVER_W + 2)
-    )
-    catch_entry = Pos(
-        0,
-        2.0,
-        LATCH_PIN_SPAN,
-    ) * Box(LATCH_LEVER_W + 2, 4.5, LATCH_CATCH_D + FIT_CLR)
-    opener = Pos(0, 0, -7.0) * Box(LATCH_LEVER_W, 4.0, 7.0)
-    return _filleted(lever + opener, 0.8) - pivot_hole - catch_hole - catch_entry
 
 
 def _bumper_insert_holes_endwall(z_c: float, x_wall: float, x_dir: int) -> Part:
@@ -507,6 +424,10 @@ def body() -> Part:
         * Cylinder(GROMMET_D / 2, WALL_T + 2)
     )
 
+    latch_holes = (
+        _latch_insert_holes_endwall(0.0, LATCH_BODY_Z, BODY_X / 2, +1)
+        + _latch_insert_holes_endwall(0.0, LATCH_BODY_Z, -BODY_X / 2, -1)
+    )
     bumper_holes = (
         _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, BODY_X / 2, +1)
         + _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, -BODY_X / 2, -1)
@@ -516,10 +437,9 @@ def body() -> Part:
         shell
         + _rugged_end_wall_ribs(BODY_Z, RIB_BELT_Z_BODY)
         + _rugged_front_back_ribs(BODY_Z, RIB_BELT_Z_BODY)
-        + _latch_mounts_body()
     )
 
-    return shell - xr18_cav - cable_cav - grommet - bumper_holes
+    return shell - xr18_cav - cable_cav - grommet - latch_holes - bumper_holes
 
 
 def body_right(full: "Part | None" = None) -> Part:
@@ -527,7 +447,7 @@ def body_right(full: "Part | None" = None) -> Part:
     b = full if full is not None else body()
     half = Pos(BODY_X / 4, 0, BODY_Z / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2 * LATCH_OUT + 2,
+        BODY_Y + 2,
         BODY_Z + 2,
     )
     result = b & half
@@ -548,7 +468,7 @@ def body_left(full: "Part | None" = None) -> Part:
     b = full if full is not None else body()
     half = Pos(-BODY_X / 4, 0, BODY_Z / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2 * LATCH_OUT + 2,
+        BODY_Y + 2,
         BODY_Z + 2,
     )
     result = b & half
@@ -582,6 +502,10 @@ def lid() -> Part:
         + Pos( HANDLE_SPACING / 2, 0, _top_plate_cz) * Cylinder(HANDLE_HOLE_D / 2, LID_TOP_T + 1)
     )
 
+    latch_holes = (
+        _latch_insert_holes_endwall(0.0, LATCH_LID_Z, BODY_X / 2, +1)
+        + _latch_insert_holes_endwall(0.0, LATCH_LID_Z, -BODY_X / 2, -1)
+    )
     bumper_holes = (
         _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, BODY_X / 2, +1)
         + _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, -BODY_X / 2, -1)
@@ -591,10 +515,9 @@ def lid() -> Part:
         outer
         + _rugged_end_wall_ribs(LID_H, RIB_BELT_Z_LID)
         + _rugged_front_back_ribs(LID_H, RIB_BELT_Z_LID)
-        + _latch_catches_lid()
     )
 
-    return outer - inner - handle_holes - bumper_holes
+    return outer - inner - handle_holes - latch_holes - bumper_holes
 
 
 def lid_right(full: "Part | None" = None) -> Part:
@@ -602,7 +525,7 @@ def lid_right(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(BODY_X / 4, 0, LID_H / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2 * LATCH_OUT + 2,
+        BODY_Y + 2,
         LID_H + 2,
     )
     result = ld & half
@@ -617,7 +540,7 @@ def lid_left(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(-BODY_X / 4, 0, LID_H / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2 * LATCH_OUT + 2,
+        BODY_Y + 2,
         LID_H + 2,
     )
     result = ld & half
@@ -706,18 +629,10 @@ if __name__ == "__main__":
         out="outputs",
         name="lid_right",
     )
-    inspect(
-        latch_lever(),
-        method=FDM(up_axis=(0, 1, 0), wall_min_mm=0.0, overhang_max_deg=90.0),
-        out="outputs",
-        name="latch_lever",
-    )
-
     export_stl(_bl, "outputs/body_left.stl")
     export_stl(_br, "outputs/body_right.stl")
     export_stl(_ll, "outputs/lid_left.stl")
     export_stl(_lr, "outputs/lid_right.stl")
-    export_stl(latch_lever(), "outputs/latch_lever.stl")
 
     for x_dir in (-1, +1):
         for y_dir in (-1, +1):

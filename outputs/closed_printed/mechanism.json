@@ -8,73 +8,73 @@
       "bbox": {
         "min": [
           -191.55,
-          -126.025,
+          -121.025,
           -4.440892098500626e-16
         ],
         "max": [
           9.18485099360515e-16,
-          126.025,
+          121.025,
           177.05
         ]
       },
-      "volume_mm3": 985729.9592805174,
-      "face_count": 169,
-      "edge_count": 476,
-      "vertex_count": 312
+      "volume_mm3": 974604.5958015014,
+      "face_count": 137,
+      "edge_count": 354,
+      "vertex_count": 232
     },
     "body_right": {
       "bbox": {
         "min": [
           -18.0,
-          -126.025,
+          -121.025,
           -4.440892098500626e-16
         ],
         "max": [
           191.55,
-          126.025,
+          121.025,
           177.05
         ]
       },
-      "volume_mm3": 1009202.2922805164,
-      "face_count": 169,
-      "edge_count": 476,
-      "vertex_count": 312
+      "volume_mm3": 998076.9288015038,
+      "face_count": 137,
+      "edge_count": 354,
+      "vertex_count": 232
     },
     "lid_left": {
       "bbox": {
         "min": [
           -191.55,
-          -126.025,
+          -121.025,
           177.05
         ],
         "max": [
           0.0,
-          126.025,
+          121.025,
           210.05
         ]
       },
-      "volume_mm3": 235471.99242127454,
-      "face_count": 73,
-      "edge_count": 179,
-      "vertex_count": 114
+      "volume_mm3": 228677.7623445169,
+      "face_count": 59,
+      "edge_count": 135,
+      "vertex_count": 86
     },
     "lid_right": {
       "bbox": {
         "min": [
           -18.0,
-          -126.025,
+          -121.025,
           177.05
         ],
         "max": [
           191.55,
-          126.025,
+          121.025,
           210.05
         ]
       },
-      "volume_mm3": 239164.42367127488,
-      "face_count": 71,
-      "edge_count": 179,
-      "vertex_count": 114
+      "volume_mm3": 232370.19359451652,
+      "face_count": 57,
+      "edge_count": 135,
+      "vertex_count": 86
     }
   },
   "interferences": [],
