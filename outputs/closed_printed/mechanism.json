@@ -8,73 +8,73 @@
       "bbox": {
         "min": [
           -191.55,
-          -121.025,
+          -124.025,
           -4.440892098500626e-16
         ],
         "max": [
           9.18485099360515e-16,
-          121.025,
+          124.025,
           177.05
         ]
       },
-      "volume_mm3": 974604.5958015014,
-      "face_count": 137,
-      "edge_count": 354,
-      "vertex_count": 232
+      "volume_mm3": 1043128.7020186018,
+      "face_count": 145,
+      "edge_count": 376,
+      "vertex_count": 244
     },
     "body_right": {
       "bbox": {
         "min": [
           -18.0,
-          -121.025,
+          -124.025,
           -4.440892098500626e-16
         ],
         "max": [
           191.55,
-          121.025,
+          124.025,
           177.05
         ]
       },
-      "volume_mm3": 998076.9288015038,
-      "face_count": 137,
-      "edge_count": 354,
-      "vertex_count": 232
+      "volume_mm3": 1066601.035018603,
+      "face_count": 145,
+      "edge_count": 376,
+      "vertex_count": 244
     },
     "lid_left": {
       "bbox": {
         "min": [
           -191.55,
-          -121.025,
+          -124.025,
           177.05
         ],
         "max": [
           0.0,
-          121.025,
+          124.025,
           210.05
         ]
       },
-      "volume_mm3": 228677.7623445169,
-      "face_count": 59,
-      "edge_count": 135,
-      "vertex_count": 86
+      "volume_mm3": 243680.38891687812,
+      "face_count": 83,
+      "edge_count": 205,
+      "vertex_count": 130
     },
     "lid_right": {
       "bbox": {
         "min": [
           -18.0,
-          -121.025,
+          -124.025,
           177.05
         ],
         "max": [
           191.55,
-          121.025,
+          124.025,
           210.05
         ]
       },
-      "volume_mm3": 232370.19359451652,
-      "face_count": 57,
-      "edge_count": 135,
-      "vertex_count": 86
+      "volume_mm3": 247372.82016687802,
+      "face_count": 81,
+      "edge_count": 205,
+      "vertex_count": 130
     }
   },
   "interferences": [],

@@ -8,19 +8,19 @@
       "bbox": {
         "min": [
           -194.55,
-          -123.025,
+          -124.025,
           -4.440892098500626e-16
         ],
         "max": [
           194.55,
-          123.025,
+          124.025,
           177.05
         ]
       },
-      "volume_mm3": 2010278.6576030138,
-      "face_count": 137,
-      "edge_count": 339,
-      "vertex_count": 218
+      "volume_mm3": 2130264.4700372107,
+      "face_count": 151,
+      "edge_count": 383,
+      "vertex_count": 242
     },
     "xr18_proxy": {
       "bbox": {
@@ -44,19 +44,19 @@
       "bbox": {
         "min": [
           -194.55,
-          -123.025,
+          -124.025,
           177.05
         ],
         "max": [
           194.55,
-          123.025,
+          124.025,
           210.05
         ]
       },
-      "volume_mm3": 479114.2371890336,
-      "face_count": 69,
-      "edge_count": 138,
-      "vertex_count": 84
+      "volume_mm3": 499292.2903337566,
+      "face_count": 115,
+      "edge_count": 278,
+      "vertex_count": 172
     }
   },
   "interferences": [],

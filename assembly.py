@@ -84,12 +84,15 @@ SEAM_KEY_ZS_LID = (16.5,)
 
 FIT_CLR = 0.2
 
-# Printed cam/toggle latch mounting holes — M3 heat-set inserts directly in
-# the 6 mm X end walls.  Geometry derived from 3MF analysis of MakerWorld model
-# 625647 (Toggle Latch by Schemattic): latch plate holes are 36.28 mm apart.
-LATCH_PAD_H    = 12.0
+# Printed cam/toggle latch mounting stations. Geometry derived from 3MF
+# analysis of MakerWorld model 625647 (Toggle Latch by Schemattic): latch plate
+# holes are 36.28 mm apart. Four identical stations sit on the front/back faces.
+# The pads are full-height vertical strips, so they print without support and
+# give the insert zone about 8 mm effective thickness.
+LATCH_XS = (-95.0, 95.0)
+LATCH_PAD_W    = 48.0
+LATCH_PAD_D    = 4.0
 LATCH_HOLE_D   =  4.0
-LATCH_HOLE_DEP =  5.5
 LATCH_SCREW_SP = 36.3
 
 # Lower seam fit: a 6 mm-deep tongue/groove in the floor keeps the bottom aligned.
@@ -162,10 +165,9 @@ _LID_SEAM_KEY_SPECS = (
     (BACK_WALL_CY, -1),
 )
 
-# Latch pad Z centres: body pad top flush with seam, lid pad bottom flush with
-# seam. Centers are LATCH_PAD_H/2 away from the seam on each side.
-LATCH_BODY_Z = BODY_Z - LATCH_PAD_H / 2
-LATCH_LID_Z = LATCH_PAD_H / 2
+LATCH_BODY_Z = BODY_Z - 8.0
+LATCH_LID_Z = 8.0
+_LATCH_FACE_EXTRA = max(RIB_EXT, LATCH_PAD_D)
 
 # ---------------------------------------------------------------------------
 # 3. Part functions
@@ -271,17 +273,36 @@ def _floor_groove() -> Part:
     )
 
 
-def _latch_insert_holes_endwall(y_c: float, z_c: float, x_wall: float, x_dir: int) -> Part:
-    """Blind M3 heat-set insert holes for screw-mounted printed cam latches."""
-    x_hole_c = x_wall - x_dir * LATCH_HOLE_DEP / 2
-    return (
-        Pos(x_hole_c, y_c - LATCH_SCREW_SP / 2, z_c)
-        * Rot(0, 90 * x_dir, 0)
-        * Cylinder(LATCH_HOLE_D / 2, LATCH_HOLE_DEP)
-        + Pos(x_hole_c, y_c + LATCH_SCREW_SP / 2, z_c)
-        * Rot(0, 90 * x_dir, 0)
-        * Cylinder(LATCH_HOLE_D / 2, LATCH_HOLE_DEP)
-    )
+def _latch_pads_ywall(height: float) -> Part:
+    """Full-height exterior latch pads on front/back walls."""
+    pads = Part()
+    for y_dir in (-1, +1):
+        y_c = y_dir * (BODY_Y / 2 + LATCH_PAD_D / 2)
+        for x_c in LATCH_XS:
+            pads = pads + Pos(x_c, y_c, height / 2) * Box(
+                LATCH_PAD_W,
+                LATCH_PAD_D,
+                height,
+            )
+    return pads
+
+
+def _latch_insert_holes_ywall(z_c: float) -> Part:
+    """Through holes for M3 heat-set inserts in the front/back latch pads."""
+    holes = Part()
+    hole_len = WALL_T + LATCH_PAD_D + 2.0
+    for y_dir in (-1, +1):
+        y_c = y_dir * BODY_Y / 2
+        for x_c in LATCH_XS:
+            holes = holes + (
+                Pos(x_c - LATCH_SCREW_SP / 2, y_c, z_c)
+                * Rot(90, 0, 0)
+                * Cylinder(LATCH_HOLE_D / 2, hole_len)
+                + Pos(x_c + LATCH_SCREW_SP / 2, y_c, z_c)
+                * Rot(90, 0, 0)
+                * Cylinder(LATCH_HOLE_D / 2, hole_len)
+            )
+    return holes
 
 
 def _bumper_insert_holes_endwall(z_c: float, x_wall: float, x_dir: int) -> Part:
@@ -424,10 +445,7 @@ def body() -> Part:
         * Cylinder(GROMMET_D / 2, WALL_T + 2)
     )
 
-    latch_holes = (
-        _latch_insert_holes_endwall(0.0, LATCH_BODY_Z, BODY_X / 2, +1)
-        + _latch_insert_holes_endwall(0.0, LATCH_BODY_Z, -BODY_X / 2, -1)
-    )
+    latch_holes = _latch_insert_holes_ywall(LATCH_BODY_Z)
     bumper_holes = (
         _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, BODY_X / 2, +1)
         + _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, -BODY_X / 2, -1)
@@ -437,6 +455,7 @@ def body() -> Part:
         shell
         + _rugged_end_wall_ribs(BODY_Z, RIB_BELT_Z_BODY)
         + _rugged_front_back_ribs(BODY_Z, RIB_BELT_Z_BODY)
+        + _latch_pads_ywall(BODY_Z)
     )
 
     return shell - xr18_cav - cable_cav - grommet - latch_holes - bumper_holes
@@ -447,7 +466,7 @@ def body_right(full: "Part | None" = None) -> Part:
     b = full if full is not None else body()
     half = Pos(BODY_X / 4, 0, BODY_Z / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2,
+        BODY_Y + 2 * _LATCH_FACE_EXTRA + 2,
         BODY_Z + 2,
     )
     result = b & half
@@ -468,7 +487,7 @@ def body_left(full: "Part | None" = None) -> Part:
     b = full if full is not None else body()
     half = Pos(-BODY_X / 4, 0, BODY_Z / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2,
+        BODY_Y + 2 * _LATCH_FACE_EXTRA + 2,
         BODY_Z + 2,
     )
     result = b & half
@@ -502,10 +521,7 @@ def lid() -> Part:
         + Pos( HANDLE_SPACING / 2, 0, _top_plate_cz) * Cylinder(HANDLE_HOLE_D / 2, LID_TOP_T + 1)
     )
 
-    latch_holes = (
-        _latch_insert_holes_endwall(0.0, LATCH_LID_Z, BODY_X / 2, +1)
-        + _latch_insert_holes_endwall(0.0, LATCH_LID_Z, -BODY_X / 2, -1)
-    )
+    latch_holes = _latch_insert_holes_ywall(LATCH_LID_Z)
     bumper_holes = (
         _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, BODY_X / 2, +1)
         + _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, -BODY_X / 2, -1)
@@ -515,6 +531,7 @@ def lid() -> Part:
         outer
         + _rugged_end_wall_ribs(LID_H, RIB_BELT_Z_LID)
         + _rugged_front_back_ribs(LID_H, RIB_BELT_Z_LID)
+        + _latch_pads_ywall(LID_H)
     )
 
     return outer - inner - handle_holes - latch_holes - bumper_holes
@@ -525,7 +542,7 @@ def lid_right(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(BODY_X / 4, 0, LID_H / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2,
+        BODY_Y + 2 * _LATCH_FACE_EXTRA + 2,
         LID_H + 2,
     )
     result = ld & half
@@ -540,7 +557,7 @@ def lid_left(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(-BODY_X / 4, 0, LID_H / 2) * Box(
         BODY_X / 2,
-        BODY_Y + 2,
+        BODY_Y + 2 * _LATCH_FACE_EXTRA + 2,
         LID_H + 2,
     )
     result = ld & half
