@@ -1,0 +1,117 @@
+{
+  "schema_version": "0.1",
+  "status": "ok",
+  "error": null,
+  "hint": null,
+  "parts": {
+    "body_left": {
+      "bbox": {
+        "min": [
+          -191.55,
+          -124.525,
+          -2.220446049250313e-16
+        ],
+        "max": [
+          9.18485099360515e-16,
+          124.525,
+          167.05
+        ]
+      },
+      "volume_mm3": 943490.4540650673,
+      "face_count": 113,
+      "edge_count": 282,
+      "vertex_count": 184
+    },
+    "body_right": {
+      "bbox": {
+        "min": [
+          -24.0,
+          -124.525,
+          -2.220446049250313e-16
+        ],
+        "max": [
+          191.55,
+          124.525,
+          167.05
+        ]
+      },
+      "volume_mm3": 992524.9661865876,
+      "face_count": 113,
+      "edge_count": 282,
+      "vertex_count": 184
+    },
+    "lid_left": {
+      "bbox": {
+        "min": [
+          -191.55,
+          -124.525,
+          167.05
+        ],
+        "max": [
+          0.0,
+          124.525,
+          200.05
+        ]
+      },
+      "volume_mm3": 236998.8059488349,
+      "face_count": 31,
+      "edge_count": 63,
+      "vertex_count": 38
+    },
+    "lid_right": {
+      "bbox": {
+        "min": [
+          0.0,
+          -124.525,
+          167.05
+        ],
+        "max": [
+          191.55,
+          124.525,
+          200.05
+        ]
+      },
+      "volume_mm3": 236998.80594883487,
+      "face_count": 31,
+      "edge_count": 63,
+      "vertex_count": 38
+    }
+  },
+  "interferences": [],
+  "assertions": [
+    {
+      "name": "body_halves_close",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "lid_halves_close",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "left_body_lid_close",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "right_body_lid_close",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "body_left_lid_right_clear",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "body_right_lid_left_clear",
+      "passed": true,
+      "detail": null
+    }
+  ],
+  "exports": [
+    "/home/rustyphillips/projects/xr18_case/outputs/closed_printed/assembly.stl",
+    "/home/rustyphillips/projects/xr18_case/outputs/closed_printed/assembly.step"
+  ]
+}

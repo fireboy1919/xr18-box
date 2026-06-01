@@ -1,0 +1,32 @@
+
+Dimensions (5mm reduction for safe margin):
+  Body exterior : 397.3 × 247.1 × 162.1 mm
+  Lid  exterior : 397.3 × 247.1 × 35.0 mm
+  Half-width    : 198.7 mm  (✓)
+  Full depth    : 247.1 mm  (✓)
+  Safety margin : 8.9 mm
+
+Building body with integrated snap-fits…
+  ✓ body_left.stl  body_right.stl
+Building lid with handle recess…
+  ✓ lid_left.stl  lid_right.stl
+Building handle (separate part)…
+  ✓ handle.stl  (glue/clip onto assembled lid)
+Building latches…
+  ✓ latch.stl  (print x6 total)
+
+Packaging 3MF…
+  ✓ xr18_case.3mf  (390 KB)
+
+======================================================================
+GEOMETRY VALIDATION
+======================================================================
+body_left.stl        :  198.6× 252.5× 162.1mm [✓] [⚠️ 7 parts]
+body_right.stl       :  198.6× 252.5× 162.1mm [✓] [⚠️ 4 parts]
+handle.stl           :  187.0×  10.0×  40.0mm [✓] [⚠️ 3 parts]
+handle_bar.stl       :  183.0×  11.0×  35.0mm [✓] [⚠️ 3 parts]
+latch.stl            :   20.8×  36.5×   7.0mm [✓] [✓]
+lid_left.stl         :  198.6× 247.1×  35.0mm [✓] [✓]
+lid_right.stl        :  198.6× 247.1×  35.0mm [✓] [✓]
+======================================================================
+✓ Done!

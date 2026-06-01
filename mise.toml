@@ -1,0 +1,10 @@
+[tools]
+python = "3.12"
+uv = "latest"
+
+[tasks.python]
+run = ".venv/bin/python3 {{arg()}}"
+
+[env]
+VIRTUAL_ENV = "{{config_root}}/.venv"
+UV_PROJECT_ENVIRONMENT = "{{config_root}}/.venv"

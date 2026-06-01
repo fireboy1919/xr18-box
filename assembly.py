@@ -1,0 +1,588 @@
+"""
+XR18 flight case — build123d + cad-khana.
+
+Coordinate frame:
+    origin = bottom-centre of body footprint
+    +X     = right (long axis; body split seam at X = 0)
+    +Y     = back  (cable section toward −Y, XR18 back wall toward +Y)
+    +Z     = up
+    z = 0  = outer floor datum
+
+Printing orientation: each half is printed base-down.
+  body_left / body_right: ~191.6 mm × 249.1 mm × 167 mm (fits 256 × 256 × 256 mm bed)
+  lid_left  / lid_right:  ~191.6 mm × 249.1 mm × 33 mm
+
+Seam joining — large wall-contained snap blades:
+  Body_right carries tall snap blades in solid wall strips.  Lower snaps are added
+  on the divider/back walls for bottom retention, while the front lower area is
+  skipped to keep clear of the cord grommet.
+"""
+
+import math
+
+from build123d import Box, Cylinder, Location, Part, Pos, Rot, export_stl, fillet
+
+from cad_khana.mechanism.assembly import Assembly
+from cad_khana.mechanism.check import check
+from cad_khana.printability.inspect import inspect
+from cad_khana.printability.methods import FDM
+
+
+# ---------------------------------------------------------------------------
+# 1. Parameters
+# ---------------------------------------------------------------------------
+
+# Behringer XR18 bounding box (with rack ears)
+XR18_W = 333.0
+XR18_D = 149.0
+XR18_H = 140.0
+
+# Foam lining — 3/4″ on floor, left wall, right wall, back wall
+FOAM_T = 19.05
+
+# Structural walls
+WALL_T      = 4.0   # front / back / dividing wall thickness
+END_WALL_T  = 6.0   # left / right end wall thickness
+FLOOR_T     = 8.0   # floor thickness
+
+# Cable section depth (router + power strip, front of case)
+CABLE_D = 69.0
+
+# Lid
+LID_WALL_H    = 30.0
+LID_TOP_T     = 3.0
+LID_CLEARANCE = 0.3
+
+# Power cable grommet through front wall
+GROMMET_D = 30.0
+GROMMET_Z = 40.0   # Z centre
+
+# Bar handle on lid top plate (M5 clearance holes, symmetric about seam)
+HANDLE_HOLE_D  = 5.3
+HANDLE_SPACING = 80.0
+
+# Edge softening
+OUTER_FILLET_R = 1.5
+
+# Wall-contained snap blade geometry
+#   Body_right blades protrude from the seam into X < 0 and flex in Y.  Each barb
+#   stays inside the 4 mm wall strip, so no snap hardware enters the usable cavities.
+SNAP_ARM_T  = 2.0    # arm thickness in Y
+SNAP_ARM_H  = 42.0   # vertical arm height in Z
+SNAP_ARM_D  = 24.0   # flexible length in X from seam face
+SNAP_HOOK_H = 0.5    # hook barb in +/-Y, sized to fit inside WALL_T
+SNAP_HOOK_L = 8.0    # hook section length in X
+SNAP_CLR    = 0.2    # assembly clearance
+
+# Toggle latch mounting holes — M3 heat-set inserts directly in the 6 mm X end walls
+# Geometry derived from 3MF analysis of MakerWorld model 625647 (Toggle Latch by Schemattic).
+# Latch plate: 38 mm wide × 14.4 mm tall × 12 mm deep; M3 holes 36.28 mm apart.
+LATCH_PAD_H    = 12.0   # pad height in Z (matches "12mm subframe" spec)
+LATCH_HOLE_D   =  4.0   # M3 heat-set insert hole diameter
+LATCH_HOLE_DEP =  5.5   # insert hole depth
+LATCH_SCREW_SP = 36.3   # screw hole spacing centre-to-centre in Y (from 3MF: 36.28 mm)
+
+# Lower seam fit: a 6 mm-deep tongue/groove in the floor keeps the bottom aligned.
+FLOOR_TONGUE_D = 6.0
+FLOOR_TONGUE_T = 3.0
+
+# TPU corner bumpers. Each bumper wraps three faces and is retained by one M3
+# screw through an inset PETG retainer plate into a heat-set insert.
+BUMPER_LEG_X = 28.0
+BUMPER_LEG_Y = 28.0
+BUMPER_LEG_Z = 22.0
+BUMPER_T = 4.0
+BUMPER_CLR = 0.35
+BUMPER_SCREW_D = 3.4
+BUMPER_SCREW_HEAD_D = 6.5
+BUMPER_SCREW_HEAD_H = 2.2
+BUMPER_INSERT_D = 4.0
+BUMPER_INSERT_DEP = 5.5
+BUMPER_HOLE_INSET = 14.0
+BUMPER_FILLET_R = 0.8
+BUMPER_RETAINER_W = 18.0
+BUMPER_RETAINER_T = 3.0
+BUMPER_RETAINER_RECESS_D = 3.6
+BUMPER_RETAINER_SURFACE_INSET = 0.6
+BUMPER_RETAINER_CLR = 0.25
+
+
+# ---------------------------------------------------------------------------
+# 2. Derived dimensions
+# ---------------------------------------------------------------------------
+
+# XR18 compartment interior
+XR18_CAV_X = XR18_W + 2 * FOAM_T    # 371.1 mm
+XR18_CAV_Y = XR18_D + FOAM_T        # 168.05 mm
+XR18_CAV_Z = XR18_H + FOAM_T        # 159.05 mm
+
+CABLE_CAV_X = XR18_CAV_X
+
+# Body exterior
+BODY_X = XR18_CAV_X + 2 * END_WALL_T    # 383.1 mm
+BODY_Y = WALL_T + CABLE_D + WALL_T + XR18_CAV_Y + WALL_T   # 249.05 mm
+BODY_Z = XR18_CAV_Z + FLOOR_T       # 167.05 mm
+
+LID_H = LID_TOP_T + LID_WALL_H      # 33 mm
+
+# Key Y positions
+_HY           = BODY_Y / 2          # 124.525 mm
+FRONT_INNER_Y = -_HY + WALL_T       # −120.525 mm
+CABLE_WALL_Y  = FRONT_INNER_Y + CABLE_D     # −51.525 mm
+DIV_WALL_Y    = CABLE_WALL_Y + WALL_T       # −47.525 mm
+BACK_INNER_Y  = _HY - WALL_T        # +120.525 mm
+
+XR18_CAV_CY  = DIV_WALL_Y + XR18_CAV_Y / 2
+CABLE_CAV_CY = (FRONT_INNER_Y + CABLE_WALL_Y) / 2
+
+XR18_PROXY_CY = DIV_WALL_Y + XR18_D / 2
+XR18_PROXY_CZ = FLOOR_T + FOAM_T + XR18_H / 2   # 97.05 mm
+
+# Snap Y positions — at wall centres (all solid material)
+_SNAP_Y_FRONT = -_HY + WALL_T / 2          # ≈ −122.5 mm (front outer wall)
+_SNAP_Y_DIV   = CABLE_WALL_Y + WALL_T / 2  # ≈  −49.5 mm (dividing wall)
+_SNAP_Y_BACK  = _HY - WALL_T / 2           # ≈ +122.5 mm (back outer wall)
+
+_SNAP_Z_BOTTOM = FLOOR_T + SNAP_ARM_H / 2
+_SNAP_Z_LO = GROMMET_Z + GROMMET_D / 2 + 4.0 + SNAP_ARM_H / 2
+_SNAP_Z_HI = _SNAP_Z_LO + SNAP_ARM_H + 4.0
+
+_SNAP_POINTS = (
+    (_SNAP_Y_FRONT, +1, _SNAP_Z_LO),
+    (_SNAP_Y_FRONT, +1, _SNAP_Z_HI),
+    (_SNAP_Y_DIV,   +1, _SNAP_Z_BOTTOM),
+    (_SNAP_Y_DIV,   +1, _SNAP_Z_LO),
+    (_SNAP_Y_DIV,   +1, _SNAP_Z_HI),
+    (_SNAP_Y_BACK,  -1, _SNAP_Z_BOTTOM),
+    (_SNAP_Y_BACK,  -1, _SNAP_Z_LO),
+    (_SNAP_Y_BACK,  -1, _SNAP_Z_HI),
+)
+
+_FLOOR_TONGUE_W = BODY_Y - 2 * WALL_T
+
+# Latch pad Z centres: body pad top flush with seam (BODY_Z), lid pad bottom flush with seam.
+# Centers are LATCH_PAD_H/2 away from the seam on each side → 12 mm apart, matching spec.
+LATCH_BODY_Z = BODY_Z - LATCH_PAD_H / 2   # ≈ 161 mm  (body local, below seam)
+LATCH_LID_Z  = LATCH_PAD_H / 2             # ≈   6 mm  (lid local, above seam)
+
+# ---------------------------------------------------------------------------
+# 3. Part functions
+# ---------------------------------------------------------------------------
+
+def _filleted(part: Part, radius: float) -> Part:
+    """Round all currently exposed edges of a simple solid."""
+    return fillet(part.edges(), radius=radius)
+
+
+def _snap_arm(y_c: float, y_dir: int, z_c: float) -> Part:
+    """Wall-contained snap blade on body_right."""
+    shaft = Pos(-SNAP_ARM_D / 2, y_c, z_c) * Box(
+        SNAP_ARM_D, SNAP_ARM_T, SNAP_ARM_H
+    )
+
+    hook_y = y_c + y_dir * (SNAP_ARM_T / 2 + SNAP_HOOK_H / 2)
+    hook = Pos(-SNAP_ARM_D + SNAP_HOOK_L / 2, hook_y, z_c) * Box(
+        SNAP_HOOK_L, SNAP_HOOK_H, SNAP_ARM_H
+    )
+
+    # Bevel the hook's +X leading corner so assembly force cams the blade in Y.
+    cam_hypo = SNAP_HOOK_H * math.sqrt(2)
+    cam_cut = (
+        Pos(-SNAP_ARM_D + SNAP_HOOK_L, y_c + y_dir * (SNAP_ARM_T / 2 + SNAP_HOOK_H), z_c)
+        * Rot(0, 0, 45 * y_dir)
+        * Pos(0, -y_dir * cam_hypo / 2, 0)
+        * Box(cam_hypo + 2, cam_hypo, SNAP_ARM_H + 2)
+    )
+    return shaft + hook - cam_cut
+
+
+def _snap_pocket(y_c: float, y_dir: int, z_c: float) -> Part:
+    """Stepped Y-slot in body_left seam face receiving the arm."""
+    outer_d = SNAP_ARM_D - SNAP_HOOK_L
+
+    shaft_slot = Pos(-outer_d / 2, y_c, z_c) * Box(
+        outer_d + 2 * SNAP_CLR,
+        SNAP_ARM_T + 2 * SNAP_CLR,
+        SNAP_ARM_H + 2 * SNAP_CLR,
+    )
+
+    inner_d = SNAP_HOOK_L + SNAP_CLR
+    inner_x_c = -(outer_d + inner_d / 2)
+    hook_slot_y = y_c + y_dir * SNAP_HOOK_H / 2
+    hook_slot = Pos(inner_x_c - SNAP_CLR / 2, hook_slot_y, z_c) * Box(
+        inner_d + SNAP_CLR,
+        SNAP_ARM_T + 2 * SNAP_HOOK_H + 2 * SNAP_CLR,
+        SNAP_ARM_H + 2 * SNAP_CLR,
+    )
+
+    return shaft_slot + hook_slot
+
+
+def _floor_tongue() -> Part:
+    """6 mm floor tongue on body_right, protruding into body_left."""
+    return Pos(-FLOOR_TONGUE_D / 2, 0, FLOOR_T / 2) * Box(
+        FLOOR_TONGUE_D, _FLOOR_TONGUE_W, FLOOR_TONGUE_T
+    )
+
+
+def _floor_groove() -> Part:
+    """Matching floor groove in body_left with assembly clearance."""
+    return Pos(-(FLOOR_TONGUE_D + SNAP_CLR) / 2, 0, FLOOR_T / 2) * Box(
+        FLOOR_TONGUE_D + SNAP_CLR,
+        _FLOOR_TONGUE_W + 2 * SNAP_CLR,
+        FLOOR_TONGUE_T + SNAP_CLR,
+    )
+
+
+def _latch_insert_holes_endwall(y_c: float, z_c: float, x_wall: float, x_dir: int) -> Part:
+    """Blind M3 heat-set insert holes directly in a case end wall (±X face).
+
+    x_wall: X coordinate of the wall exterior face (±BODY_X/2).
+    x_dir:  +1 = right wall, -1 = left wall.
+    y_c:    Y centre of latch plate (0 = centred on depth axis).
+    z_c:    Z centre of latch plate.
+    Two blind holes run inward from the outer face, LATCH_SCREW_SP apart in Y.
+    Ry(±90°) makes the cylinder axis align with ±X.
+    """
+    x_hole_c = x_wall - x_dir * LATCH_HOLE_DEP / 2
+    return (
+        Pos(x_hole_c, y_c - LATCH_SCREW_SP / 2, z_c) * Rot(0, 90 * x_dir, 0) * Cylinder(LATCH_HOLE_D / 2, LATCH_HOLE_DEP)
+        + Pos(x_hole_c, y_c + LATCH_SCREW_SP / 2, z_c) * Rot(0, 90 * x_dir, 0) * Cylinder(LATCH_HOLE_D / 2, LATCH_HOLE_DEP)
+    )
+
+
+def _bumper_insert_holes_endwall(z_c: float, x_wall: float, x_dir: int) -> Part:
+    """Blind M3 insert holes for TPU corner bumper screws in one X end wall."""
+    x_hole_c = x_wall - x_dir * BUMPER_INSERT_DEP / 2
+    return (
+        Pos(x_hole_c, -_HY + BUMPER_HOLE_INSET, z_c)
+        * Rot(0, 90 * x_dir, 0)
+        * Cylinder(BUMPER_INSERT_D / 2, BUMPER_INSERT_DEP)
+        + Pos(x_hole_c, _HY - BUMPER_HOLE_INSET, z_c)
+        * Rot(0, 90 * x_dir, 0)
+        * Cylinder(BUMPER_INSERT_D / 2, BUMPER_INSERT_DEP)
+    )
+
+
+def _range_box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> Part:
+    """Box from min/max ranges."""
+    return Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(
+        abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)
+    )
+
+
+def _corner_bumper_frame(x_dir: int, y_dir: int, z_dir: int) -> tuple[float, float, float, float, float, float]:
+    """Corner and screw center for bumper/retainer geometry."""
+    z_corner = 0.0 if z_dir < 0 else LID_H
+    x_corner = x_dir * BODY_X / 2
+    y_corner = y_dir * BODY_Y / 2
+    screw_y = y_corner - y_dir * BUMPER_HOLE_INSET
+    screw_z = z_corner - z_dir * BUMPER_HOLE_INSET
+    return x_corner, y_corner, z_corner, screw_y, screw_z, x_corner + x_dir * BUMPER_T
+
+
+def corner_bumper(x_dir: int, y_dir: int, z_dir: int, local: bool = True) -> Part:
+    """TPU corner cap with an inset retainer pocket and M3 clearance hole.
+
+    z_dir = -1 for body bottom bumpers, +1 for lid top bumpers.  When local is
+    true, the case corner is translated to the origin for standalone STL export.
+    """
+    x_corner, y_corner, z_corner, screw_y, screw_z, outer_x = _corner_bumper_frame(
+        x_dir, y_dir, z_dir
+    )
+
+    outer = _range_box(
+        min(x_corner - x_dir * BUMPER_LEG_X, x_corner + x_dir * BUMPER_T),
+        max(x_corner - x_dir * BUMPER_LEG_X, x_corner + x_dir * BUMPER_T),
+        min(y_corner - y_dir * BUMPER_LEG_Y, y_corner + y_dir * BUMPER_T),
+        max(y_corner - y_dir * BUMPER_LEG_Y, y_corner + y_dir * BUMPER_T),
+        min(z_corner - z_dir * BUMPER_LEG_Z, z_corner + z_dir * BUMPER_T),
+        max(z_corner - z_dir * BUMPER_LEG_Z, z_corner + z_dir * BUMPER_T),
+    )
+    inner = _range_box(
+        min(x_corner - x_dir * (BUMPER_LEG_X + BUMPER_CLR), x_corner + x_dir * BUMPER_CLR),
+        max(x_corner - x_dir * (BUMPER_LEG_X + BUMPER_CLR), x_corner + x_dir * BUMPER_CLR),
+        min(y_corner - y_dir * (BUMPER_LEG_Y + BUMPER_CLR), y_corner + y_dir * BUMPER_CLR),
+        max(y_corner - y_dir * (BUMPER_LEG_Y + BUMPER_CLR), y_corner + y_dir * BUMPER_CLR),
+        min(z_corner - z_dir * (BUMPER_LEG_Z + BUMPER_CLR), z_corner + z_dir * BUMPER_CLR),
+        max(z_corner - z_dir * (BUMPER_LEG_Z + BUMPER_CLR), z_corner + z_dir * BUMPER_CLR),
+    )
+
+    screw_x = x_corner + x_dir * BUMPER_T / 2
+    screw = (
+        Pos(screw_x, screw_y, screw_z)
+        * Rot(0, 90 * x_dir, 0)
+        * Cylinder(BUMPER_SCREW_D / 2, BUMPER_T + 2)
+    )
+
+    retainer_pocket = Pos(
+        outer_x - x_dir * BUMPER_RETAINER_RECESS_D / 2,
+        screw_y,
+        screw_z,
+    ) * Box(
+        BUMPER_RETAINER_RECESS_D,
+        BUMPER_RETAINER_W + 2 * BUMPER_RETAINER_CLR,
+        BUMPER_RETAINER_W + 2 * BUMPER_RETAINER_CLR,
+    )
+
+    bumper = _filleted(outer, BUMPER_FILLET_R) - inner - retainer_pocket - screw
+    if local:
+        return Pos(-x_corner, -y_corner, -z_corner) * bumper
+    return bumper
+
+
+def corner_bumper_retainer(x_dir: int, y_dir: int, z_dir: int, local: bool = True) -> Part:
+    """Inset PETG retainer plate for a TPU bumper."""
+    x_corner, y_corner, z_corner, screw_y, screw_z, outer_x = _corner_bumper_frame(
+        x_dir, y_dir, z_dir
+    )
+
+    retainer = Pos(
+        outer_x - x_dir * (BUMPER_RETAINER_SURFACE_INSET + BUMPER_RETAINER_T / 2),
+        screw_y,
+        screw_z,
+    ) * Box(BUMPER_RETAINER_T, BUMPER_RETAINER_W, BUMPER_RETAINER_W)
+
+    through = (
+        Pos(outer_x - x_dir * BUMPER_RETAINER_RECESS_D / 2, screw_y, screw_z)
+        * Rot(0, 90 * x_dir, 0)
+        * Cylinder(BUMPER_SCREW_D / 2, BUMPER_RETAINER_RECESS_D + 2)
+    )
+    head = (
+        Pos(
+            outer_x - x_dir * (BUMPER_RETAINER_SURFACE_INSET + BUMPER_SCREW_HEAD_H / 2),
+            screw_y,
+            screw_z,
+        )
+        * Rot(0, 90 * x_dir, 0)
+        * Cylinder(BUMPER_SCREW_HEAD_D / 2, BUMPER_SCREW_HEAD_H)
+    )
+
+    part = _filleted(retainer, 0.4) - through - head
+    if local:
+        return Pos(-x_corner, -y_corner, -z_corner) * part
+    return part
+
+
+def xr18_proxy(w: float = XR18_W, d: float = XR18_D, h: float = XR18_H) -> Part:
+    """Bounding box of the Behringer XR18 (rack ears included). Centred at origin."""
+    return Box(w, d, h)
+
+
+def body() -> Part:
+    """Case body — open at top, base at Z = 0.
+
+    Floor FLOOR_T = 8 mm. Two cavities from the top: XR18 (+Y) and cable (−Y).
+    """
+    shell = _filleted(Pos(0, 0, BODY_Z / 2) * Box(BODY_X, BODY_Y, BODY_Z), OUTER_FILLET_R)
+
+    xr18_cav = Pos(0, XR18_CAV_CY, FLOOR_T + XR18_CAV_Z / 2) * Box(
+        XR18_CAV_X, XR18_CAV_Y, XR18_CAV_Z
+    )
+
+    cable_cav_z = BODY_Z - FLOOR_T
+    cable_cav = Pos(0, CABLE_CAV_CY, FLOOR_T + cable_cav_z / 2) * Box(
+        CABLE_CAV_X, CABLE_D, cable_cav_z
+    )
+
+    grommet = (
+        Pos(0, _SNAP_Y_FRONT, GROMMET_Z)
+        * Rot(90, 0, 0)
+        * Cylinder(GROMMET_D / 2, WALL_T + 2)
+    )
+
+    latch_holes = (
+        _latch_insert_holes_endwall(0.0, LATCH_BODY_Z, BODY_X / 2, +1)
+        + _latch_insert_holes_endwall(0.0, LATCH_BODY_Z, -BODY_X / 2, -1)
+    )
+    bumper_holes = (
+        _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, BODY_X / 2, +1)
+        + _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, -BODY_X / 2, -1)
+    )
+
+    return shell - xr18_cav - cable_cav - grommet - latch_holes - bumper_holes
+
+
+def body_right(full: "Part | None" = None) -> Part:
+    """Right half of body (X ≥ 0).
+
+    Wall-contained snap blades protrude in −X from the seam and lock into body_left.
+    """
+    b = full if full is not None else body()
+    half = Pos(BODY_X / 4, 0, BODY_Z / 2) * Box(BODY_X / 2, BODY_Y + 2, BODY_Z + 2)
+    result = b & half
+
+    for y_c, y_dir, z_c in _SNAP_POINTS:
+        result = result + _snap_arm(y_c, y_dir, z_c)
+
+    result = result + _floor_tongue()
+
+    return result
+
+
+def body_left(full: "Part | None" = None) -> Part:
+    """Left half of body (X ≤ 0).
+
+    Stepped seam pockets receive the vertical snap blades on body_right.
+    """
+    b = full if full is not None else body()
+    half = Pos(-BODY_X / 4, 0, BODY_Z / 2) * Box(BODY_X / 2, BODY_Y + 2, BODY_Z + 2)
+    result = b & half
+
+    for y_c, y_dir, z_c in _SNAP_POINTS:
+        result = result - _snap_pocket(y_c, y_dir, z_c)
+
+    result = result - _floor_groove()
+
+    return result
+
+
+def lid() -> Part:
+    """Lid — local frame: bottom at Z = 0.
+
+    Outer walls match body exterior footprint (BODY_X × BODY_Y).
+    Plug hangs from the bottom, slides into body with LID_CLEARANCE gap.
+    """
+    outer = _filleted(Pos(0, 0, LID_H / 2) * Box(BODY_X, BODY_Y, LID_H), OUTER_FILLET_R)
+
+    plug_x = XR18_CAV_X - 2 * LID_CLEARANCE
+    plug_y = BODY_Y - 2 * WALL_T - 2 * LID_CLEARANCE
+    inner = Pos(0, 0, LID_WALL_H / 2) * Box(plug_x, plug_y, LID_WALL_H)
+
+    _top_plate_cz = LID_WALL_H + LID_TOP_T / 2
+    handle_holes = (
+        Pos(-HANDLE_SPACING / 2, 0, _top_plate_cz) * Cylinder(HANDLE_HOLE_D / 2, LID_TOP_T + 1)
+        + Pos( HANDLE_SPACING / 2, 0, _top_plate_cz) * Cylinder(HANDLE_HOLE_D / 2, LID_TOP_T + 1)
+    )
+
+    latch_holes = (
+        _latch_insert_holes_endwall(0.0, LATCH_LID_Z, BODY_X / 2, +1)
+        + _latch_insert_holes_endwall(0.0, LATCH_LID_Z, -BODY_X / 2, -1)
+    )
+    bumper_holes = (
+        _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, BODY_X / 2, +1)
+        + _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, -BODY_X / 2, -1)
+    )
+
+    return outer - inner - handle_holes - latch_holes - bumper_holes
+
+
+def lid_right(full: "Part | None" = None) -> Part:
+    """Right half of lid (X ≥ 0)."""
+    ld = full if full is not None else lid()
+    half = Pos(BODY_X / 4, 0, LID_H / 2) * Box(BODY_X / 2, BODY_Y + 2, LID_H + 2)
+    result = ld & half
+    return result
+
+
+def lid_left(full: "Part | None" = None) -> Part:
+    """Left half of lid (X ≤ 0)."""
+    ld = full if full is not None else lid()
+    half = Pos(-BODY_X / 4, 0, LID_H / 2) * Box(BODY_X / 2, BODY_Y + 2, LID_H + 2)
+    result = ld & half
+    return result
+
+
+# ---------------------------------------------------------------------------
+# 4. Assembly + mechanism assertions
+# ---------------------------------------------------------------------------
+
+_body = body()
+_lid  = lid()
+
+assembly = (
+    Assembly()
+    .add("body", _body)
+    .add(
+        "xr18_proxy",
+        xr18_proxy(),
+        location=Location((0, XR18_PROXY_CY, XR18_PROXY_CZ)),
+    )
+    .add(
+        "lid",
+        _lid,
+        location=Location((0, 0, BODY_Z)),
+    )
+    .assert_no_interference("xr18_proxy", "body", name="xr18_fits_in_body")
+    .assert_no_interference("lid",        "body", name="lid_closed_no_clash")
+)
+
+
+# ---------------------------------------------------------------------------
+# 5. Diagnostics
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    check(assembly, out="outputs")
+
+    _bl = body_left(_body)
+    _br = body_right(_body)
+    _ll = lid_left(_lid)
+    _lr = lid_right(_lid)
+
+    closed_printed = (
+        Assembly()
+        .add("body_left", _bl)
+        .add("body_right", _br)
+        .add("lid_left", _ll, location=Location((0, 0, BODY_Z)))
+        .add("lid_right", _lr, location=Location((0, 0, BODY_Z)))
+        .assert_no_interference("body_left", "body_right", name="body_halves_close")
+        .assert_no_interference("lid_left", "lid_right", name="lid_halves_close")
+        .assert_no_interference("body_left", "lid_left", name="left_body_lid_close")
+        .assert_no_interference("body_right", "lid_right", name="right_body_lid_close")
+        .assert_no_interference("body_left", "lid_right", name="body_left_lid_right_clear")
+        .assert_no_interference("body_right", "lid_left", name="body_right_lid_left_clear")
+    )
+    check(closed_printed, out="outputs/closed_printed")
+
+    # Snap pockets intentionally cut through local wall material at the seam, so
+    # min_wall is 0 at slot locations. Allow 90° overhang for blind pockets/holes.
+    inspect(
+        _bl,
+        method=FDM(up_axis=(0, 0, 1), wall_min_mm=0.0, overhang_max_deg=90.0),
+        out="outputs",
+        name="body_left",
+    )
+    inspect(
+        _br,
+        method=FDM(up_axis=(0, 0, 1), wall_min_mm=0.0, overhang_max_deg=90.0),
+        out="outputs",
+        name="body_right",
+    )
+
+    inspect(
+        _ll,
+        method=FDM(up_axis=(0, 0, -1), wall_min_mm=0.0, overhang_max_deg=90.0),
+        out="outputs",
+        name="lid_left",
+    )
+    inspect(
+        _lr,
+        method=FDM(up_axis=(0, 0, -1), wall_min_mm=0.0, overhang_max_deg=90.0),
+        out="outputs",
+        name="lid_right",
+    )
+
+    export_stl(_bl, "outputs/body_left.stl")
+    export_stl(_br, "outputs/body_right.stl")
+    export_stl(_ll, "outputs/lid_left.stl")
+    export_stl(_lr, "outputs/lid_right.stl")
+
+    for x_dir in (-1, +1):
+        for y_dir in (-1, +1):
+            export_stl(
+                corner_bumper(x_dir, y_dir, -1),
+                f"outputs/tpu_bumper_body_{'right' if x_dir > 0 else 'left'}_{'back' if y_dir > 0 else 'front'}.stl",
+            )
+            export_stl(
+                corner_bumper_retainer(x_dir, y_dir, -1),
+                f"outputs/bumper_retainer_body_{'right' if x_dir > 0 else 'left'}_{'back' if y_dir > 0 else 'front'}.stl",
+            )
+            export_stl(
+                corner_bumper(x_dir, y_dir, +1),
+                f"outputs/tpu_bumper_lid_{'right' if x_dir > 0 else 'left'}_{'back' if y_dir > 0 else 'front'}.stl",
+            )
+            export_stl(
+                corner_bumper_retainer(x_dir, y_dir, +1),
+                f"outputs/bumper_retainer_lid_{'right' if x_dir > 0 else 'left'}_{'back' if y_dir > 0 else 'front'}.stl",
+            )

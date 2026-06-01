@@ -1,0 +1,13 @@
+[project]
+name = "xr18-case"
+version = "0.1.0"
+description = "3D printed case for Behringer XR18"
+requires-python = ">=3.12"
+dependencies = [
+    "cadquery",
+    "pycollada",
+    "trimesh",
+    "networkx",
+    "lxml",
+    "numpy",
+]

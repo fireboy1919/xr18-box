@@ -1,0 +1,79 @@
+{
+  "schema_version": "0.1",
+  "status": "ok",
+  "error": null,
+  "hint": null,
+  "parts": {
+    "body": {
+      "bbox": {
+        "min": [
+          -191.55,
+          -124.525,
+          -2.220446049250313e-16
+        ],
+        "max": [
+          191.55,
+          124.525,
+          167.05
+        ]
+      },
+      "volume_mm3": 1941987.3081301344,
+      "face_count": 53,
+      "edge_count": 99,
+      "vertex_count": 58
+    },
+    "xr18_proxy": {
+      "bbox": {
+        "min": [
+          -166.5,
+          -47.525000000000006,
+          27.049999999999997
+        ],
+        "max": [
+          166.5,
+          101.475,
+          167.05
+        ]
+      },
+      "volume_mm3": 6946379.999999998,
+      "face_count": 6,
+      "edge_count": 12,
+      "vertex_count": 8
+    },
+    "lid": {
+      "bbox": {
+        "min": [
+          -191.55,
+          -124.525,
+          167.05
+        ],
+        "max": [
+          191.55,
+          124.525,
+          200.05
+        ]
+      },
+      "volume_mm3": 473997.61189766973,
+      "face_count": 49,
+      "edge_count": 90,
+      "vertex_count": 52
+    }
+  },
+  "interferences": [],
+  "assertions": [
+    {
+      "name": "xr18_fits_in_body",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "lid_closed_no_clash",
+      "passed": true,
+      "detail": null
+    }
+  ],
+  "exports": [
+    "/home/rustyphillips/projects/xr18_case/outputs/assembly.stl",
+    "/home/rustyphillips/projects/xr18_case/outputs/assembly.step"
+  ]
+}
