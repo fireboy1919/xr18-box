@@ -9,14 +9,11 @@ Coordinate frame:
     z = 0  = outer floor datum
 
 Printing orientation: each half is printed base-down.
-  body_left:  ~191.6 mm x 254.5 mm x 177.1 mm
-  body_right: ~225.6 mm x 248.1 mm x 177.1 mm
-  lid_left:   ~191.6 mm x 254.5 mm x 33.0 mm
-  lid_right:  ~225.6 mm x 248.1 mm x 33.0 mm
+  body/lid halves stay below a 250 mm XY envelope to leave slicer margin.
 
 Seam joining:
-  Exterior front/back tenons bridge the split seam without occupying the cable
-  or XR18 cavities. A shallow floor tongue keeps the bottom aligned.
+  Wall-contained seam keys bridge the split only inside the front, divider, and
+  back wall strips. A shallow floor tongue keeps the bottom aligned.
 """
 
 from build123d import Box, Cylinder, Location, Part, Pos, Rot, export_stl, fillet
@@ -61,27 +58,27 @@ HANDLE_HOLE_D  = 5.3
 HANDLE_SPACING = 80.0
 
 # Edge softening
-OUTER_FILLET_R = 1.5
+OUTER_FILLET_R = 3.0
 
-# Ruggedized exterior ribs. Keep front/back protrusions shallow so the printed
-# halves stay below a 256 mm bed dimension after the XR18 depth correction.
+# Ruggedized exterior ribs. Keep protrusions shallow so the printed halves stay
+# comfortably below a 256 mm bed dimension after the XR18 depth correction.
 RIB_EXT = 3.0
 RIB_W = 8.0
 RIB_END_Z_MARGIN = 28.0
 RIB_END_Y_OFFSET = 58.0
 RIB_BELT_Z_BODY = 80.0
 RIB_BELT_Z_LID = 18.0
+RIB_FACE_X_OFFSET = 92.0
 
-# Exterior seam tenons. These are outside the front/back walls, so they add
-# split alignment and retention without stealing equipment/cable cavity space.
-SEAM_TENON_L = 34.0
-SEAM_TENON_ANCHOR = 8.0
-SEAM_TENON_D = 4.0
-SEAM_TENON_H = 16.0
-SEAM_TENON_CLR = 0.25
-SEAM_SOCKET_WALL = 1.6
-SEAM_TENON_ZS_BODY = (28.0, 78.0, 128.0)
-SEAM_TENON_ZS_LID = (16.5,)
+# Wall-contained seam keys. These live within existing 4 mm wall strips rather
+# than on the exterior envelope or inside usable equipment cavities.
+SEAM_KEY_L = 18.0
+SEAM_KEY_ANCHOR = 6.0
+SEAM_KEY_W = 3.0
+SEAM_KEY_H = 15.0
+SEAM_KEY_CLR = 0.25
+SEAM_KEY_ZS_BODY = (28.0, 78.0, 128.0)
+SEAM_KEY_ZS_LID = (16.5,)
 
 FIT_CLR = 0.2
 
@@ -143,6 +140,8 @@ CABLE_WALL_Y  = FRONT_INNER_Y + CABLE_D     # -47.025 mm
 DIV_WALL_Y    = CABLE_WALL_Y + WALL_T       # -43.025 mm
 BACK_INNER_Y  = _HY - WALL_T        # +116.025 mm
 FRONT_WALL_CY = -_HY + WALL_T / 2
+DIV_WALL_CY = CABLE_WALL_Y + WALL_T / 2
+BACK_WALL_CY = _HY - WALL_T / 2
 
 XR18_CAV_CY  = DIV_WALL_Y + XR18_CAV_Y / 2
 CABLE_CAV_CY = (FRONT_INNER_Y + CABLE_WALL_Y) / 2
@@ -151,6 +150,7 @@ XR18_PROXY_CY = DIV_WALL_Y + XR18_D / 2
 XR18_PROXY_CZ = FLOOR_T + FOAM_T + XR18_H / 2   # 102.05 mm
 
 _FLOOR_TONGUE_W = BODY_Y - 2 * WALL_T
+_SEAM_KEY_WALLS = (FRONT_WALL_CY, DIV_WALL_CY, BACK_WALL_CY)
 
 # Latch pad Z centres: body pad top flush with seam (BODY_Z), lid pad bottom flush with seam.
 # Centers are LATCH_PAD_H/2 away from the seam on each side → 12 mm apart, matching spec.
@@ -186,35 +186,43 @@ def _rugged_end_wall_ribs(height: float, belt_z: float) -> Part:
     return ribs
 
 
-def _seam_tenon(y_dir: int, z_c: float) -> Part:
-    """Male exterior seam tenon on body_right/lid_right."""
-    x_c = (-SEAM_TENON_L + SEAM_TENON_ANCHOR) / 2
-    y_c = y_dir * (BODY_Y / 2 + SEAM_TENON_D / 2)
+def _rugged_front_back_ribs(height: float, belt_z: float) -> Part:
+    """Raised ribs on front/back faces, kept shallow for bed clearance."""
+    ribs = Part()
+    rib_h = max(1.0, height - 2 * RIB_END_Z_MARGIN)
+    rib_z = height / 2
+
+    for y_dir in (-1, +1):
+        y_c = y_dir * (BODY_Y / 2 + RIB_EXT / 2)
+        for x_c in (-RIB_FACE_X_OFFSET, RIB_FACE_X_OFFSET):
+            ribs = ribs + Pos(x_c, y_c, rib_z) * Box(RIB_W, RIB_EXT, rib_h)
+
+        ribs = ribs + Pos(0, y_c, belt_z) * Box(
+            BODY_X - 2 * (BUMPER_LEG_X + 10.0),
+            RIB_EXT,
+            RIB_W,
+        )
+
+    return ribs
+
+
+def _wall_seam_key(y_c: float, z_c: float) -> Part:
+    """Male seam key embedded in a solid wall strip on body_right/lid_right."""
+    x_c = (-SEAM_KEY_L + SEAM_KEY_ANCHOR) / 2
     return Pos(x_c, y_c, z_c) * Box(
-        SEAM_TENON_L + SEAM_TENON_ANCHOR,
-        SEAM_TENON_D,
-        SEAM_TENON_H,
+        SEAM_KEY_L + SEAM_KEY_ANCHOR,
+        SEAM_KEY_W,
+        SEAM_KEY_H,
     )
 
 
-def _seam_socket(y_dir: int, z_c: float) -> Part:
-    """Female exterior socket on body_left/lid_left for a right-half tenon."""
-    socket_x = -(SEAM_TENON_L / 2 + SEAM_TENON_D / 2)
-    socket_y = y_dir * (BODY_Y / 2 + (SEAM_TENON_D + 2 * SEAM_SOCKET_WALL) / 2)
-    socket = Pos(socket_x, socket_y, z_c) * Box(
-        SEAM_TENON_L + SEAM_TENON_D,
-        SEAM_TENON_D + 2 * SEAM_SOCKET_WALL,
-        SEAM_TENON_H + 2 * SEAM_SOCKET_WALL,
+def _wall_seam_key_pocket(y_c: float, z_c: float) -> Part:
+    """Pocket cut into body_left/lid_left wall strip for the seam key."""
+    return Pos(-(SEAM_KEY_L + SEAM_KEY_CLR) / 2, y_c, z_c) * Box(
+        SEAM_KEY_L + SEAM_KEY_CLR,
+        SEAM_KEY_W + 2 * SEAM_KEY_CLR,
+        SEAM_KEY_H + 2 * SEAM_KEY_CLR,
     )
-
-    pocket_x = -SEAM_TENON_L / 2 + SEAM_TENON_CLR / 2
-    pocket_y = y_dir * (BODY_Y / 2 + SEAM_TENON_D / 2)
-    pocket = Pos(pocket_x, pocket_y, z_c) * Box(
-        SEAM_TENON_L + SEAM_TENON_CLR,
-        SEAM_TENON_D + 2 * SEAM_TENON_CLR,
-        SEAM_TENON_H + 2 * SEAM_TENON_CLR,
-    )
-    return socket - pocket
 
 
 def _floor_tongue() -> Part:
@@ -399,35 +407,45 @@ def body() -> Part:
         + _bumper_insert_holes_endwall(BUMPER_HOLE_INSET, -BODY_X / 2, -1)
     )
 
-    shell = shell + _rugged_end_wall_ribs(BODY_Z, RIB_BELT_Z_BODY)
+    shell = (
+        shell
+        + _rugged_end_wall_ribs(BODY_Z, RIB_BELT_Z_BODY)
+        + _rugged_front_back_ribs(BODY_Z, RIB_BELT_Z_BODY)
+    )
 
     return shell - xr18_cav - cable_cav - grommet - latch_holes - bumper_holes
 
 
 def body_right(full: "Part | None" = None) -> Part:
-    """Right half of body (X >= 0), carrying exterior seam tenons."""
+    """Right half of body (X >= 0), carrying wall-contained seam keys."""
     b = full if full is not None else body()
     half = Pos(BODY_X / 4, 0, BODY_Z / 2) * Box(BODY_X / 2, BODY_Y + 2, BODY_Z + 2)
     result = b & half
 
     result = result + _floor_tongue()
 
-    for z_c in SEAM_TENON_ZS_BODY:
-        result = result + _seam_tenon(-1, z_c) + _seam_tenon(+1, z_c)
+    for y_c in _SEAM_KEY_WALLS:
+        for z_c in SEAM_KEY_ZS_BODY:
+            if y_c == FRONT_WALL_CY and z_c < GROMMET_Z + GROMMET_D / 2:
+                continue
+            result = result + _wall_seam_key(y_c, z_c)
 
     return result
 
 
 def body_left(full: "Part | None" = None) -> Part:
-    """Left half of body (X <= 0), carrying exterior seam sockets."""
+    """Left half of body (X <= 0), carrying wall-contained seam pockets."""
     b = full if full is not None else body()
     half = Pos(-BODY_X / 4, 0, BODY_Z / 2) * Box(BODY_X / 2, BODY_Y + 2, BODY_Z + 2)
     result = b & half
 
     result = result - _floor_groove()
 
-    for z_c in SEAM_TENON_ZS_BODY:
-        result = result + _seam_socket(-1, z_c) + _seam_socket(+1, z_c)
+    for y_c in _SEAM_KEY_WALLS:
+        for z_c in SEAM_KEY_ZS_BODY:
+            if y_c == FRONT_WALL_CY and z_c < GROMMET_Z + GROMMET_D / 2:
+                continue
+            result = result - _wall_seam_key_pocket(y_c, z_c)
 
     return result
 
@@ -459,7 +477,11 @@ def lid() -> Part:
         + _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, -BODY_X / 2, -1)
     )
 
-    outer = outer + _rugged_end_wall_ribs(LID_H, RIB_BELT_Z_LID)
+    outer = (
+        outer
+        + _rugged_end_wall_ribs(LID_H, RIB_BELT_Z_LID)
+        + _rugged_front_back_ribs(LID_H, RIB_BELT_Z_LID)
+    )
 
     return outer - inner - handle_holes - latch_holes - bumper_holes
 
@@ -469,8 +491,9 @@ def lid_right(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(BODY_X / 4, 0, LID_H / 2) * Box(BODY_X / 2, BODY_Y + 2, LID_H + 2)
     result = ld & half
-    for z_c in SEAM_TENON_ZS_LID:
-        result = result + _seam_tenon(-1, z_c) + _seam_tenon(+1, z_c)
+    for y_c in (FRONT_WALL_CY, BACK_WALL_CY):
+        for z_c in SEAM_KEY_ZS_LID:
+            result = result + _wall_seam_key(y_c, z_c)
     return result
 
 
@@ -479,8 +502,9 @@ def lid_left(full: "Part | None" = None) -> Part:
     ld = full if full is not None else lid()
     half = Pos(-BODY_X / 4, 0, LID_H / 2) * Box(BODY_X / 2, BODY_Y + 2, LID_H + 2)
     result = ld & half
-    for z_c in SEAM_TENON_ZS_LID:
-        result = result + _seam_socket(-1, z_c) + _seam_socket(+1, z_c)
+    for y_c in (FRONT_WALL_CY, BACK_WALL_CY):
+        for z_c in SEAM_KEY_ZS_LID:
+            result = result - _wall_seam_key_pocket(y_c, z_c)
     return result
 
 
