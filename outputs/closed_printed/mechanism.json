@@ -50,13 +50,13 @@
         "max": [
           0.0,
           124.025,
-          213.05
+          217.05
         ]
       },
-      "volume_mm3": 368551.6726902569,
-      "face_count": 106,
-      "edge_count": 262,
-      "vertex_count": 168
+      "volume_mm3": 535187.7850610067,
+      "face_count": 98,
+      "edge_count": 244,
+      "vertex_count": 156
     },
     "lid_right": {
       "bbox": {
@@ -68,13 +68,31 @@
         "max": [
           191.55,
           124.025,
-          213.05
+          217.05
         ]
       },
-      "volume_mm3": 372244.10394025716,
-      "face_count": 104,
-      "edge_count": 262,
-      "vertex_count": 168
+      "volume_mm3": 538880.2163110067,
+      "face_count": 96,
+      "edge_count": 244,
+      "vertex_count": 156
+    },
+    "folding_handle": {
+      "bbox": {
+        "min": [
+          -64.0000001,
+          -24.000000100000005,
+          210.04999990000002
+        ],
+        "max": [
+          64.0000001,
+          24.0,
+          215.0500001
+        ]
+      },
+      "volume_mm3": 11637.812215831364,
+      "face_count": 60,
+      "edge_count": 142,
+      "vertex_count": 80
     }
   },
   "interferences": [],
@@ -106,6 +124,16 @@
     },
     {
       "name": "body_right_lid_left_clear",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "handle_lid_left_clear",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "handle_lid_right_clear",
       "passed": true,
       "detail": null
     }

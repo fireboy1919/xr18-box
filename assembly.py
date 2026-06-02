@@ -46,7 +46,7 @@ CABLE_D = 69.0
 
 # Lid
 LID_WALL_H    = 30.0
-LID_TOP_T     = 6.0
+LID_TOP_T     = 10.0
 LID_CLEARANCE = 0.3
 
 # Power cable grommet through front wall
@@ -57,14 +57,14 @@ GROMMET_Z = 40.0   # Z centre
 # top plate and the separate handle STL lies flush when folded down.
 HANDLE_WELL_X = 160.0
 HANDLE_WELL_Y = 60.0
-HANDLE_WELL_D = 3.0
-HANDLE_T = 3.0
+HANDLE_WELL_D = 7.0
+HANDLE_T = 5.0
 HANDLE_BAR_W = 12.0
 HANDLE_PIVOT_X = 58.0
 HANDLE_PIVOT_Y = -22.0
-HANDLE_HOLE_D = 5.3
+HANDLE_HOLE_D = 3.4
 HANDLE_LUG_W = 5.0
-HANDLE_LUG_D = 9.0
+HANDLE_LUG_D = 12.0
 HANDLE_LUG_CLR = 0.6
 
 # Edge softening
@@ -146,7 +146,7 @@ BODY_X = XR18_CAV_X + 2 * END_WALL_T    # 383.1 mm
 BODY_Y = WALL_T + CABLE_D + WALL_T + XR18_CAV_Y + WALL_T   # 240.05 mm
 BODY_Z = XR18_CAV_Z + FLOOR_T       # 177.05 mm
 
-LID_H = LID_TOP_T + LID_WALL_H      # 36 mm
+LID_H = LID_TOP_T + LID_WALL_H      # 40 mm
 
 # Key Y positions
 _HY           = BODY_Y / 2          # 120.025 mm
@@ -644,6 +644,8 @@ def lid_left(full: "Part | None" = None) -> Part:
 
 _body = body()
 _lid  = lid()
+_handle = folding_handle()
+_handle_stowed_location = Location((0, 0, BODY_Z + LID_H - HANDLE_WELL_D))
 
 assembly = (
     Assembly()
@@ -658,8 +660,10 @@ assembly = (
         _lid,
         location=Location((0, 0, BODY_Z)),
     )
+    .add("folding_handle", _handle, location=_handle_stowed_location)
     .assert_no_interference("xr18_proxy", "body", name="xr18_fits_in_body")
     .assert_no_interference("lid",        "body", name="lid_closed_no_clash")
+    .assert_no_interference("folding_handle", "lid", name="handle_stows_in_recess")
 )
 
 
@@ -681,12 +685,15 @@ if __name__ == "__main__":
         .add("body_right", _br)
         .add("lid_left", _ll, location=Location((0, 0, BODY_Z)))
         .add("lid_right", _lr, location=Location((0, 0, BODY_Z)))
+        .add("folding_handle", _handle, location=_handle_stowed_location)
         .assert_no_interference("body_left", "body_right", name="body_halves_close")
         .assert_no_interference("lid_left", "lid_right", name="lid_halves_close")
         .assert_no_interference("body_left", "lid_left", name="left_body_lid_close")
         .assert_no_interference("body_right", "lid_right", name="right_body_lid_close")
         .assert_no_interference("body_left", "lid_right", name="body_left_lid_right_clear")
         .assert_no_interference("body_right", "lid_left", name="body_right_lid_left_clear")
+        .assert_no_interference("folding_handle", "lid_left", name="handle_lid_left_clear")
+        .assert_no_interference("folding_handle", "lid_right", name="handle_lid_right_clear")
     )
     check(closed_printed, out="outputs/closed_printed")
 

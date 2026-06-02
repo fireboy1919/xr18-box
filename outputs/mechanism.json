@@ -50,13 +50,31 @@
         "max": [
           194.55,
           124.025,
-          213.05
+          217.05
         ]
       },
-      "volume_mm3": 749034.8578805146,
-      "face_count": 158,
-      "edge_count": 380,
-      "vertex_count": 240
+      "volume_mm3": 1082307.0826220128,
+      "face_count": 142,
+      "edge_count": 344,
+      "vertex_count": 216
+    },
+    "folding_handle": {
+      "bbox": {
+        "min": [
+          -64.0000001,
+          -24.000000100000005,
+          210.04999990000002
+        ],
+        "max": [
+          64.0000001,
+          24.0,
+          215.0500001
+        ]
+      },
+      "volume_mm3": 11637.812215831364,
+      "face_count": 60,
+      "edge_count": 142,
+      "vertex_count": 80
     }
   },
   "interferences": [],
@@ -68,6 +86,11 @@
     },
     {
       "name": "lid_closed_no_clash",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "handle_stows_in_recess",
       "passed": true,
       "detail": null
     }
