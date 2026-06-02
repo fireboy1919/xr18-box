@@ -129,6 +129,12 @@ BUMPER_RETAINER_RECESS_D = 3.6
 BUMPER_RETAINER_SURFACE_INSET = 0.6
 BUMPER_RETAINER_CLR = 0.25
 
+# Small PETG snap-fit coupon using the same seam key and detent geometry as the
+# case. Print these before the full case to validate clearance and snap force.
+SNAP_TEST_BLOCK_X = 24.0
+SNAP_TEST_BLOCK_Y = 14.0
+SNAP_TEST_BLOCK_Z = 26.0
+
 
 # ---------------------------------------------------------------------------
 # 2. Derived dimensions
@@ -379,6 +385,30 @@ def folding_handle() -> Part:
         * Cylinder((HANDLE_HOLE_D + FIT_CLR) / 2, HANDLE_BAR_W + 2)
     )
     return _filleted(handle, 0.8) - holes
+
+
+def snap_test_male() -> Part:
+    """Small coupon carrying the same detented seam key as body_right/lid_right."""
+    y_c = 0.0
+    z_c = SNAP_TEST_BLOCK_Z / 2
+    base = Pos(SNAP_TEST_BLOCK_X / 4, y_c, z_c) * Box(
+        SNAP_TEST_BLOCK_X / 2,
+        SNAP_TEST_BLOCK_Y,
+        SNAP_TEST_BLOCK_Z,
+    )
+    return base + _wall_seam_key(y_c, +1, z_c)
+
+
+def snap_test_female() -> Part:
+    """Small coupon with the matching seam-key pocket used by body_left/lid_left."""
+    y_c = 0.0
+    z_c = SNAP_TEST_BLOCK_Z / 2
+    base = Pos(-SNAP_TEST_BLOCK_X / 4, y_c, z_c) * Box(
+        SNAP_TEST_BLOCK_X / 2,
+        SNAP_TEST_BLOCK_Y,
+        SNAP_TEST_BLOCK_Z,
+    )
+    return base - _wall_seam_key_pocket(y_c, +1, z_c)
 
 
 def _bumper_insert_holes_endwall(z_c: float, x_wall: float, x_dir: int) -> Part:
@@ -678,6 +708,8 @@ if __name__ == "__main__":
     _br = body_right(_body)
     _ll = lid_left(_lid)
     _lr = lid_right(_lid)
+    _snap_test_male = snap_test_male()
+    _snap_test_female = snap_test_female()
 
     closed_printed = (
         Assembly()
@@ -696,6 +728,18 @@ if __name__ == "__main__":
         .assert_no_interference("folding_handle", "lid_right", name="handle_lid_right_clear")
     )
     check(closed_printed, out="outputs/closed_printed")
+
+    snap_test = (
+        Assembly()
+        .add("snap_test_male", _snap_test_male)
+        .add("snap_test_female", _snap_test_female)
+        .assert_no_interference(
+            "snap_test_male",
+            "snap_test_female",
+            name="snap_test_coupons_mate",
+        )
+    )
+    check(snap_test, out="outputs/snap_test")
 
     # Seam sockets and blind insert holes intentionally create local thin/open
     # regions. Allow 90 deg overhang for pockets/holes.
@@ -730,11 +774,25 @@ if __name__ == "__main__":
         out="outputs",
         name="folding_handle",
     )
+    inspect(
+        _snap_test_male,
+        method=FDM(up_axis=(0, 0, 1), wall_min_mm=0.0, overhang_max_deg=90.0),
+        out="outputs",
+        name="snap_test_male",
+    )
+    inspect(
+        _snap_test_female,
+        method=FDM(up_axis=(0, 0, 1), wall_min_mm=0.0, overhang_max_deg=90.0),
+        out="outputs",
+        name="snap_test_female",
+    )
     export_stl(_bl, "outputs/body_left.stl")
     export_stl(_br, "outputs/body_right.stl")
     export_stl(_ll, "outputs/lid_left.stl")
     export_stl(_lr, "outputs/lid_right.stl")
     export_stl(folding_handle(), "outputs/folding_handle.stl")
+    export_stl(_snap_test_male, "outputs/snap_test_male.stl")
+    export_stl(_snap_test_female, "outputs/snap_test_female.stl")
 
     for x_dir in (-1, +1):
         for y_dir in (-1, +1):
