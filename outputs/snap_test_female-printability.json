@@ -6,18 +6,18 @@
   "method": "FDM",
   "bbox": {
     "min": [
-      -12.0,
-      -7.0,
+      -15.0,
+      -2.0,
       0.0
     ],
     "max": [
       0.0,
-      7.0,
+      2.0,
       26.0
     ]
   },
-  "volume_mm3": 3717.0,
-  "min_wall_mm": 5.25,
+  "volume_mm3": 740.8046875,
+  "min_wall_mm": 0.25,
   "overhang": null,
   "assertions": [
     {

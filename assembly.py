@@ -131,8 +131,8 @@ BUMPER_RETAINER_CLR = 0.25
 
 # Small PETG snap-fit coupon using the same seam key and detent geometry as the
 # case. Print these before the full case to validate clearance and snap force.
-SNAP_TEST_BLOCK_X = 24.0
-SNAP_TEST_BLOCK_Y = 14.0
+SNAP_TEST_BLOCK_X = 30.0
+SNAP_TEST_BLOCK_Y = WALL_T
 SNAP_TEST_BLOCK_Z = 26.0
 
 

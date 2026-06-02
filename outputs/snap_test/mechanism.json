@@ -8,16 +8,16 @@
       "bbox": {
         "min": [
           -18.0,
-          -7.0,
+          -2.0,
           0.0
         ],
         "max": [
-          12.0,
-          7.0,
+          15.0,
+          2.0,
           26.0
         ]
       },
-      "volume_mm3": 5199.9375,
+      "volume_mm3": 2391.9375,
       "face_count": 15,
       "edge_count": 36,
       "vertex_count": 24
@@ -25,20 +25,20 @@
     "snap_test_female": {
       "bbox": {
         "min": [
-          -12.0,
-          -7.0,
+          -15.0,
+          -2.0,
           0.0
         ],
         "max": [
           0.0,
-          7.0,
+          2.0,
           26.0
         ]
       },
-      "volume_mm3": 3717.0,
-      "face_count": 10,
-      "edge_count": 24,
-      "vertex_count": 16
+      "volume_mm3": 740.8046875,
+      "face_count": 13,
+      "edge_count": 36,
+      "vertex_count": 24
     }
   },
   "interferences": [],
