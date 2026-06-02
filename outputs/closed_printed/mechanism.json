@@ -50,13 +50,13 @@
         "max": [
           0.0,
           124.025,
-          210.05
+          213.05
         ]
       },
-      "volume_mm3": 243680.38891687812,
-      "face_count": 83,
-      "edge_count": 205,
-      "vertex_count": 130
+      "volume_mm3": 368551.6726902569,
+      "face_count": 106,
+      "edge_count": 262,
+      "vertex_count": 168
     },
     "lid_right": {
       "bbox": {
@@ -68,13 +68,13 @@
         "max": [
           191.55,
           124.025,
-          210.05
+          213.05
         ]
       },
-      "volume_mm3": 247372.82016687802,
-      "face_count": 81,
-      "edge_count": 205,
-      "vertex_count": 130
+      "volume_mm3": 372244.10394025716,
+      "face_count": 104,
+      "edge_count": 262,
+      "vertex_count": 168
     }
   },
   "interferences": [],

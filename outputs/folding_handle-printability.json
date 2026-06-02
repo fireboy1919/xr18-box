@@ -1,0 +1,34 @@
+{
+  "schema_version": "0.1",
+  "kind": "printability",
+  "status": "ok",
+  "name": "folding_handle",
+  "method": "FDM",
+  "bbox": {
+    "min": [
+      -64.0000001,
+      -19.69511398567678,
+      -1.0000000027755575e-07
+    ],
+    "max": [
+      64.0000001,
+      24.0,
+      3.0000001000000025
+    ]
+  },
+  "volume_mm3": 6763.653953771914,
+  "min_wall_mm": 0.0510699079958827,
+  "overhang": null,
+  "assertions": [
+    {
+      "name": "wall_min:0.0",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "overhang_max:90.0",
+      "passed": true,
+      "detail": null
+    }
+  ]
+}

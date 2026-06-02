@@ -46,16 +46,26 @@ CABLE_D = 69.0
 
 # Lid
 LID_WALL_H    = 30.0
-LID_TOP_T     = 3.0
+LID_TOP_T     = 6.0
 LID_CLEARANCE = 0.3
 
 # Power cable grommet through front wall
 GROMMET_D = 30.0
 GROMMET_Z = 40.0   # Z centre
 
-# Bar handle on lid top plate (M5 clearance holes, symmetric about seam)
-HANDLE_HOLE_D  = 5.3
-HANDLE_SPACING = 80.0
+# Fold-flat handle on lid top. The handle well is recessed into the thicker
+# top plate and the separate handle STL lies flush when folded down.
+HANDLE_WELL_X = 160.0
+HANDLE_WELL_Y = 60.0
+HANDLE_WELL_D = 3.0
+HANDLE_T = 3.0
+HANDLE_BAR_W = 12.0
+HANDLE_PIVOT_X = 58.0
+HANDLE_PIVOT_Y = -22.0
+HANDLE_HOLE_D = 5.3
+HANDLE_LUG_W = 5.0
+HANDLE_LUG_D = 9.0
+HANDLE_LUG_CLR = 0.6
 
 # Edge softening
 OUTER_FILLET_R = 3.0
@@ -136,7 +146,7 @@ BODY_X = XR18_CAV_X + 2 * END_WALL_T    # 383.1 mm
 BODY_Y = WALL_T + CABLE_D + WALL_T + XR18_CAV_Y + WALL_T   # 240.05 mm
 BODY_Z = XR18_CAV_Z + FLOOR_T       # 177.05 mm
 
-LID_H = LID_TOP_T + LID_WALL_H      # 33 mm
+LID_H = LID_TOP_T + LID_WALL_H      # 36 mm
 
 # Key Y positions
 _HY           = BODY_Y / 2          # 120.025 mm
@@ -303,6 +313,72 @@ def _latch_insert_holes_ywall(z_c: float) -> Part:
                 * Cylinder(LATCH_HOLE_D / 2, hole_len)
             )
     return holes
+
+
+def _handle_recess() -> Part:
+    """Top-side recess so the folding handle sits flush."""
+    return Pos(0, 0, LID_H - HANDLE_WELL_D / 2) * Box(
+        HANDLE_WELL_X,
+        HANDLE_WELL_Y,
+        HANDLE_WELL_D,
+    )
+
+
+def _handle_lugs() -> Part:
+    """Pivot lugs inside the recessed lid handle well."""
+    lug_z = LID_H - HANDLE_WELL_D + HANDLE_T / 2
+    lugs = Part()
+    for x_c in (-HANDLE_PIVOT_X, HANDLE_PIVOT_X):
+        for lug_dir in (-1, +1):
+            lug_x = x_c + lug_dir * (
+                HANDLE_BAR_W / 2 + HANDLE_LUG_CLR / 2 + HANDLE_LUG_W / 2
+            )
+            lug = Pos(lug_x, HANDLE_PIVOT_Y, lug_z) * Box(
+                HANDLE_LUG_W,
+                HANDLE_LUG_D,
+                HANDLE_T,
+            )
+            hole = (
+                Pos(lug_x, HANDLE_PIVOT_Y, lug_z)
+                * Rot(0, 90, 0)
+                * Cylinder(HANDLE_HOLE_D / 2, HANDLE_LUG_W + 2)
+            )
+            lugs = lugs + lug - hole
+    return lugs
+
+
+def folding_handle() -> Part:
+    """Separate fold-flat handle; install with M5 screws/pins through lid lugs."""
+    arm_len = HANDLE_WELL_Y - 16.0
+    grip_y = HANDLE_WELL_Y / 2 - HANDLE_BAR_W / 2 - 6.0
+    arm_y = (HANDLE_PIVOT_Y + grip_y) / 2
+
+    handle = (
+        Pos(0, grip_y, HANDLE_T / 2) * Box(
+            2 * HANDLE_PIVOT_X + HANDLE_BAR_W,
+            HANDLE_BAR_W,
+            HANDLE_T,
+        )
+        + Pos(-HANDLE_PIVOT_X, arm_y, HANDLE_T / 2) * Box(
+            HANDLE_BAR_W,
+            arm_len,
+            HANDLE_T,
+        )
+        + Pos(HANDLE_PIVOT_X, arm_y, HANDLE_T / 2) * Box(
+            HANDLE_BAR_W,
+            arm_len,
+            HANDLE_T,
+        )
+    )
+    holes = (
+        Pos(-HANDLE_PIVOT_X, HANDLE_PIVOT_Y, HANDLE_T / 2)
+        * Rot(0, 90, 0)
+        * Cylinder((HANDLE_HOLE_D + FIT_CLR) / 2, HANDLE_BAR_W + 2)
+        + Pos(HANDLE_PIVOT_X, HANDLE_PIVOT_Y, HANDLE_T / 2)
+        * Rot(0, 90, 0)
+        * Cylinder((HANDLE_HOLE_D + FIT_CLR) / 2, HANDLE_BAR_W + 2)
+    )
+    return _filleted(handle, 0.8) - holes
 
 
 def _bumper_insert_holes_endwall(z_c: float, x_wall: float, x_dir: int) -> Part:
@@ -515,12 +591,6 @@ def lid() -> Part:
     plug_y = BODY_Y - 2 * WALL_T - 2 * LID_CLEARANCE
     inner = Pos(0, 0, LID_WALL_H / 2) * Box(plug_x, plug_y, LID_WALL_H)
 
-    _top_plate_cz = LID_WALL_H + LID_TOP_T / 2
-    handle_holes = (
-        Pos(-HANDLE_SPACING / 2, 0, _top_plate_cz) * Cylinder(HANDLE_HOLE_D / 2, LID_TOP_T + 1)
-        + Pos( HANDLE_SPACING / 2, 0, _top_plate_cz) * Cylinder(HANDLE_HOLE_D / 2, LID_TOP_T + 1)
-    )
-
     latch_holes = _latch_insert_holes_ywall(LATCH_LID_Z)
     bumper_holes = (
         _bumper_insert_holes_endwall(LID_H - BUMPER_HOLE_INSET, BODY_X / 2, +1)
@@ -528,13 +598,14 @@ def lid() -> Part:
     )
 
     outer = (
-        outer
+        outer - _handle_recess()
         + _rugged_end_wall_ribs(LID_H, RIB_BELT_Z_LID)
         + _rugged_front_back_ribs(LID_H, RIB_BELT_Z_LID)
         + _latch_pads_ywall(LID_H)
+        + _handle_lugs()
     )
 
-    return outer - inner - handle_holes - latch_holes - bumper_holes
+    return outer - inner - latch_holes - bumper_holes
 
 
 def lid_right(full: "Part | None" = None) -> Part:
@@ -646,10 +717,17 @@ if __name__ == "__main__":
         out="outputs",
         name="lid_right",
     )
+    inspect(
+        folding_handle(),
+        method=FDM(up_axis=(0, 0, 1), wall_min_mm=0.0, overhang_max_deg=90.0),
+        out="outputs",
+        name="folding_handle",
+    )
     export_stl(_bl, "outputs/body_left.stl")
     export_stl(_br, "outputs/body_right.stl")
     export_stl(_ll, "outputs/lid_left.stl")
     export_stl(_lr, "outputs/lid_right.stl")
+    export_stl(folding_handle(), "outputs/folding_handle.stl")
 
     for x_dir in (-1, +1):
         for y_dir in (-1, +1):

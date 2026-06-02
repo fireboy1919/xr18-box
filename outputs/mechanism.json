@@ -50,13 +50,13 @@
         "max": [
           194.55,
           124.025,
-          210.05
+          213.05
         ]
       },
-      "volume_mm3": 499292.2903337566,
-      "face_count": 115,
-      "edge_count": 278,
-      "vertex_count": 172
+      "volume_mm3": 749034.8578805146,
+      "face_count": 158,
+      "edge_count": 380,
+      "vertex_count": 240
     }
   },
   "interferences": [],
